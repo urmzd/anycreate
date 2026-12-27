@@ -16,7 +16,9 @@ native-editor-render = { path = "crates/render" }
 
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }
+clap_complete = "4"
 clap = { version = "4", features = ["derive"] }
+base64 = "0.22"
 cosmic-text = "0.19"
 cpal = "0.18"
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "accesskit", "clipboard", "default_fonts", "links", "system_fonts", "wayland", "x11"] }
@@ -26,8 +28,10 @@ pollster = "1"
 rquickjs = { version = "0.15", features = ["loader"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
+ureq = { version = "3", features = ["json"] }
 # eframe 0.38 uses wgpu 30. Both must stay on the same major version, because the preview shares one GPU device.
 wgpu = "30"
 

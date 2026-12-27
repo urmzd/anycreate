@@ -55,6 +55,22 @@ pub struct Film {
     pub audio: Vec<Audio>,
     pub markers: Vec<Marker>,
     pub beats: Vec<Beats>,
+    /// Font files of the packs that the film uses, from the folder of the film.
+    #[serde(default)]
+    pub fonts: Vec<String>,
+    /// What a person can fill in, when the film is a template.
+    #[serde(default)]
+    pub inputs: Vec<Input>,
+}
+
+/// One thing that a template asks for.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Input {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub about: String,
+    pub value: serde_json::Value,
 }
 
 impl Film {
@@ -92,6 +108,9 @@ pub struct Layer {
     pub name: String,
     /// The line of the script that made the layer.
     pub line: Option<u32>,
+    /// The line of the film that led here, through any helper functions.
+    #[serde(default, skip_serializing)]
+    pub called: Option<u32>,
     /// The file that holds the line, when it is not the film itself.
     #[serde(default)]
     pub file: Option<String>,
@@ -107,6 +126,9 @@ pub struct Layer {
     pub effects: Vec<Effect>,
     #[serde(default)]
     pub mask: Option<Mask>,
+    /// The part of a pack that made this group, such as `basics/titleCard`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
     #[serde(flatten)]
     pub kind: Kind,
 }
@@ -277,6 +299,8 @@ pub struct Audio {
     pub source: String,
     pub name: String,
     pub line: Option<u32>,
+    #[serde(default, skip_serializing)]
+    pub called: Option<u32>,
     #[serde(default)]
     pub file: Option<String>,
     pub at: f64,

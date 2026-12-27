@@ -3,7 +3,12 @@
 use crate::gpu::{Gpu, Picture};
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, LetterSpacing, Metrics, Shaping, Style, SwashCache, SwashContent, Weight, Wrap, fontdb};
 use native_editor_core::{Align, Reveal, Text};
-use std::{collections::HashMap, rc::Rc, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    rc::Rc,
+    sync::Arc,
+};
 
 const FONT: &[u8] = include_bytes!("../../../assets/fonts/InstrumentSans.ttf");
 
@@ -24,12 +29,24 @@ pub struct Block {
 pub struct Letters {
     gpu: Gpu,
     fonts: Option<(FontSystem, SwashCache)>,
+    loaded: HashSet<PathBuf>,
     blocks: HashMap<String, Rc<Block>>,
 }
 
 impl Letters {
     pub fn new(gpu: Gpu) -> Self {
-        Self { gpu, fonts: None, blocks: HashMap::new() }
+        Self { gpu, fonts: None, loaded: HashSet::new(), blocks: HashMap::new() }
+    }
+
+    /// Loads a font file once. A font of a pack then works by its name.
+    pub fn load(&mut self, file: PathBuf) -> Result<(), String> {
+        if self.loaded.contains(&file) {
+            return Ok(());
+        }
+        let done = self.fonts().0.db_mut().load_font_file(&file).map_err(|e| format!("Cannot read the font {}: {e}", file.display()));
+        self.loaded.insert(file);
+        self.blocks.clear();
+        done
     }
 
     fn fonts(&mut self) -> &mut (FontSystem, SwashCache) {

@@ -13,7 +13,7 @@
   </tr>
   <tr>
     <td align="center" width="33%"><a href="docs/clips.md"><b>Clips</b></a><br><sub>Slow motion and cut-outs</sub></td>
-    <td align="center" width="33%"><a href="examples/title/film.js"><b>Example</b></a><br><sub>One style file for a brand</sub></td>
+    <td align="center" width="33%"><a href="docs/packs.md"><b>Packs</b></a><br><sub>Use, make and share templates</sub></td>
     <td align="center" width="33%"><a href="AGENTS.md"><b>Change it</b></a><br><sub>Rules, checks and findings</sub></td>
   </tr>
 </table>
@@ -48,6 +48,23 @@ adjustment({ effects: look('mono'), to: hit });             // black and white u
 adjustment([punch(hit), vignette(0.4), grain(5)]);          // effects over everything below
 ```
 
+## Start from a template
+
+```sh
+native-editor init --list
+native-editor init --template basics/reel
+native-editor render film.js --set title="Summer camp"
+```
+
+A **pack** holds titles, effects, looks and templates that others import by name. It can live in the film, in a folder that you link, or in any Git repository.
+
+```sh
+native-editor pack new my-titles
+native-editor pack add owner/repo
+```
+
+[Packs](docs/packs.md) shows how to use, make and share one.
+
 ## What is ready to use
 
 **Add** in the window lists all of these and puts a working line into your script. `native-editor library grade` shows the options of one.
@@ -59,6 +76,7 @@ adjustment([punch(hit), vignette(0.4), grain(5)]);          // effects over ever
 | Sound effects | `lowpass` `highpass` `reverb` `echo` `compress` |
 | Looks | `mono` `soft` `vivid` `memory` `steel` `gold` |
 | Time and sound | `keys` `curve` `ramp` `beats` `marker` `audio` `slide` |
+| Pack `basics` | `titleCard` `lowerThird` `captions` `bigWords` `countUp` `progress` `endCard` `dream` `duotone` `halftone` `scanlines` `noir` `faded` `night` |
 | Your own effect | `shader`, one WGSL function |
 
 ## In the window
@@ -84,5 +102,25 @@ Every command that prints data takes `--format json`.
 | `native-editor render` | Exports an MP4 with sound, then measures the file |
 | `native-editor sound --tracks` | Saves the mix as WAV, and one file for each sound |
 | `native-editor listen song.wav` | Finds where the drums start, and measures the loudness |
+| `native-editor render --data rows.json` | Makes one film for each row, from a template |
+| `native-editor pack check` | Draws everything in a pack and says what does not work |
 | `native-editor library --format json` | Every layer, effect and look with its options and defaults |
 | `native-editor doctor` | Checks the GPU, ffmpeg and the Swift compiler |
+
+## Use it with an AI tool
+
+```sh
+native-editor bootstrap
+```
+
+This installs two skills through [anycontext](https://github.com/urmzd/anycontext): `native-editor` to make films, and `native-editor-packs` to build and share packs. It also registers the MCP server.
+
+## MCP Server
+
+An agent can read the library, check a film, and look at its frames before it says that it is done. The server writes no files.
+
+```json
+{ "mcpServers": { "native-editor": { "command": "native-editor", "args": ["mcp", "serve"] } } }
+```
+
+`native-editor mcp serve --root films` opens only films in that folder. `native-editor mcp tools` prints the tools: `library`, `check_film` and `look`.

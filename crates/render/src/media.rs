@@ -32,17 +32,45 @@ pub struct Clip {
     pub uneven: bool,
     #[serde(skip)]
     untagged: bool,
+    /// Some parts of the picture are clear.
+    #[serde(skip)]
+    clear: bool,
+    /// The number of the first picture, when the clip is a row of pictures.
+    #[serde(skip)]
+    first: Option<i64>,
+}
+
+/// Numbered pictures, such as `frames/%04d.jpg`: the first number, and how many follow without a gap.
+fn numbered(path: &Path) -> Result<Option<(i64, i64)>> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let Some((before, rest)) = name.split_once('%') else { return Ok(None) };
+    let Some((width, after)) = rest.split_once('d') else { return Ok(None) };
+    let width: usize = width.trim_start_matches('0').parse().unwrap_or(0);
+    let folder = path.parent().unwrap_or(Path::new("."));
+    let mut numbers: Vec<i64> = std::fs::read_dir(folder)
+        .with_context(|| format!("There is no folder {}", folder.display()))?
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let digits = name.strip_prefix(before)?.strip_suffix(after)?;
+            (digits.len() >= width.max(1) && digits.bytes().all(|b| b.is_ascii_digit())).then(|| digits.parse().ok())?
+        })
+        .collect();
+    numbers.sort_unstable();
+    let Some(first) = numbers.first().copied() else { bail!("There are no pictures like {}", path.display()) };
+    Ok(Some((first, numbers.iter().zip(first..).take_while(|(a, b)| **a == *b).count() as i64)))
 }
 
 /// Reads the size, speed and length of a file.
 pub fn probe(path: &Path, rate: Option<f64>) -> Result<Clip> {
-    if !path.to_string_lossy().contains('%') && !path.exists() {
+    let pictures = numbered(path)?;
+    if pictures.is_none() && !path.exists() {
         bail!("There is no file {}", path.display());
     }
     let mut c = Command::new("ffprobe");
     c.args(["-v", "error", "-show_streams", "-show_format", "-of", "json"]);
-    if let Some(r) = rate {
-        c.args(["-framerate", &r.to_string()]);
+    if let Some((first, _)) = pictures {
+        c.args(["-framerate", &rate.unwrap_or(30.0).to_string(), "-start_number", &first.to_string()]);
     }
     let out = c.arg(path).output().context("ffprobe is not installed. Install ffmpeg")?;
     if !out.status.success() {
@@ -54,7 +82,7 @@ pub fn probe(path: &Path, rate: Option<f64>) -> Result<Clip> {
     let length = |s: &serde_json::Value| s["duration"].as_str().and_then(|d| d.parse::<f64>().ok());
     let duration = length(&v["format"]).unwrap_or(0.0);
     let Some(s) = streams.iter().find(|s| s["codec_type"] == "video" && s["disposition"]["attached_pic"] != 1) else {
-        return Ok(Clip { width: 0, height: 0, fps: 0.0, duration, frames: 0, sound, hdr: false, uneven: false, untagged: false });
+        return Ok(Clip { width: 0, height: 0, fps: 0.0, duration, frames: 0, sound, hdr: false, uneven: false, untagged: false, clear: false, first: None });
     };
     let ratio = |k: &str| {
         s[k].as_str()
@@ -63,7 +91,7 @@ pub fn probe(path: &Path, rate: Option<f64>) -> Result<Clip> {
             .filter(|f| f.is_finite() && *f > 0.0)
     };
     let (average, exact) = (ratio("avg_frame_rate"), ratio("r_frame_rate"));
-    let fps = average.or(exact).unwrap_or(30.0);
+    let fps = pictures.map(|_| rate.unwrap_or(30.0)).or(average).or(exact).unwrap_or(30.0);
     let mut size = [s["width"].as_u64().unwrap_or(0) as u32, s["height"].as_u64().unwrap_or(0) as u32];
     let turned = s["side_data_list"].as_array().into_iter().flatten().find_map(|d| d["rotation"].as_f64()).unwrap_or(0.0);
     if (turned.abs() / 90.0).round() as i64 % 2 == 1 {
@@ -76,10 +104,20 @@ pub fn probe(path: &Path, rate: Option<f64>) -> Result<Clip> {
         height: size[1],
         fps,
         duration,
-        frames: s["nb_frames"].as_str().and_then(|n| n.parse().ok()).unwrap_or((duration * fps).round() as i64).max(1),
+        frames: pictures.map(|p| p.1).or_else(|| s["nb_frames"].as_str().and_then(|n| n.parse().ok())).unwrap_or((duration * fps).round() as i64).max(1),
+        first: pictures.map(|p| p.0),
         sound,
         hdr: matches!(transfer, "arib-std-b67" | "smpte2084"),
         uneven: matches!((average, exact), (Some(a), Some(e)) if (a / e - 1.0).abs() > 0.01),
+        clear: s["pix_fmt"].as_str().is_some_and(|f| {
+            f.contains("rgba")
+                || f.contains("bgra")
+                || f.contains("argb")
+                || f.contains("abgr")
+                || f.contains("yuva")
+                || f.contains("gbrap")
+                || f.starts_with("ya")
+        }),
         untagged: s["color_space"].as_str().is_none_or(|c| c == "unknown"),
     })
 }
@@ -124,6 +162,10 @@ impl Media {
         }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Drops what it knows, for example after a clip changed on disk.
     pub fn forget(&mut self) {
         self.clips.clear();
@@ -163,14 +205,14 @@ impl Media {
         let wanted = ((seconds * clip.fps + 1e-3).floor() as i64).clamp(0, clip.frames - 1);
         // The last frames can be missing from a file, so step back until one is there.
         for n in [wanted, wanted - 1, wanted - 2, wanted - 5].into_iter().filter(|n| *n >= 0) {
-            if let Some(found) = self.read(slot, &path, rate, &clip, size, n).map_err(|e| format!("{e:#}"))? {
+            if let Some(found) = self.read(slot, &path, &clip, size, n).map_err(|e| format!("{e:#}"))? {
                 return Ok(found);
             }
         }
         Err(format!("{source} has no picture at {seconds:.2} s"))
     }
 
-    fn read(&mut self, slot: u64, path: &Path, rate: Option<f64>, clip: &Clip, size: [u32; 2], n: i64) -> Result<Option<Rc<Picture>>> {
+    fn read(&mut self, slot: u64, path: &Path, clip: &Clip, size: [u32; 2], n: i64) -> Result<Option<Rc<Picture>>> {
         let now = self.clock;
         if let Some((picture, used)) = self.frames.get_mut(&(path.to_path_buf(), size, n)) {
             *used = now;
@@ -181,7 +223,7 @@ impl Media {
         }
         let key = (slot, path.to_path_buf(), size);
         if !self.readers.get(&key).is_some_and(|r| n >= r.next && n - r.next <= READ_ON) {
-            self.readers.insert(key.clone(), open(path, rate, clip, size, n, now)?);
+            self.readers.insert(key.clone(), open(path, clip, size, n, now)?);
         }
         let reader = self.readers.get_mut(&key).expect("the reader was just opened");
         reader.used = now;
@@ -211,22 +253,34 @@ impl Media {
     }
 }
 
-fn open(path: &Path, rate: Option<f64>, clip: &Clip, size: [u32; 2], first: i64, now: u64) -> Result<Reader> {
+fn open(path: &Path, clip: &Clip, size: [u32; 2], first: i64, now: u64) -> Result<Reader> {
     let mut c = Command::new("ffmpeg");
     c.args(["-v", "error", "-nostdin"]);
-    if cfg!(target_os = "macos") && clip.height.max(clip.width) > 2000 && rate.is_none() {
+    if cfg!(target_os = "macos") && clip.height.max(clip.width) > 2000 && clip.first.is_none() {
         c.args(["-hwaccel", "videotoolbox"]);
     }
-    if let Some(r) = rate {
-        c.args(["-framerate", &r.to_string()]);
-    }
-    if first > 0 {
+    if let Some(number) = clip.first {
+        // A seek in a row of pictures can land one picture too early. The number is exact.
+        c.args(["-framerate", &clip.fps.to_string(), "-start_number", &(number + first).to_string()]);
+    } else if first > 0 {
         c.args(["-ss", &format!("{:.6}", (first as f64 - 0.5) / clip.fps)]);
     }
     // A clip that does not name its colours is BT.709 when it is large. ffmpeg would guess BT.601.
-    let matrix = if clip.untagged && clip.height.max(clip.width) >= 1280 && rate.is_none() { ":in_color_matrix=bt709" } else { "" };
+    let matrix = if clip.untagged && clip.height.max(clip.width) >= 1280 && clip.first.is_none() { ":in_color_matrix=bt709" } else { "" };
     c.arg("-i").arg(path);
-    c.args(["-map", "0:v:0", "-an", "-sn", "-vf", &format!("scale={}:{}:flags=bicubic{matrix},format=rgba", size[0], size[1])]);
+    c.args([
+        "-map",
+        "0:v:0",
+        "-an",
+        "-sn",
+        "-vf",
+        &format!(
+            "scale={}:{}:flags=bicubic{matrix}{}",
+            size[0],
+            size[1],
+            if clip.clear { ",format=gbrap,premultiply=inplace=1,format=rgba" } else { ",format=rgba" }
+        ),
+    ]);
     c.args(["-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"]);
     let mut child = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().context("ffmpeg is not installed")?;
     let mut out = child.stdout.take().ok_or_else(|| anyhow!("ffmpeg has no output"))?;

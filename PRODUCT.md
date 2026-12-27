@@ -25,7 +25,7 @@ One native tool that does with code what Photoshop, After Effects, Premiere and 
 | Editing | Premiere | Clips, speed ramps, beats, sound mix, dips under a voice, sound effects, checked export | Clip sequences with transitions, captions from a voice, many cameras, proxies |
 | Images | Photoshop | Single frames as PNG, blends, masks, looks, a colour key | Still documents, curves and levels, selections, cloning and healing, layer styles, PSD files |
 | 3D | Cinema 4D | Nothing yet | Meshes, materials, lights, cameras, glTF files, clones, physics |
-| Sharing | Template stores | Films and style files you can import | Packs with one standard form |
+| Sharing | Template stores | Packs of titles, effects, looks and templates, from any folder or Git repository. One film for each row of a list | A place to browse packs |
 
 This table is the truth about the product. Change it in the same pull request as the feature.
 

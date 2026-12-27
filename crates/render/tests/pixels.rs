@@ -298,6 +298,40 @@ fn a_clip_shows_the_right_frame_in_any_order_and_at_any_speed() {
 }
 
 #[test]
+fn numbered_pictures_show_the_right_one_from_any_start() {
+    let dir = tempfile::tempdir().unwrap();
+    // The row starts at 38, and picture n has the brightness n * 2.
+    for i in 38..128u8 {
+        image::RgbImage::from_pixel(16, 16, image::Rgb([i * 2; 3])).save(dir.path().join(format!("p{i:04}.png"))).unwrap();
+    }
+    for start in [0, 1, 7, 12, 29, 44, 45, 59, 60, 89] {
+        let s = shoot_in(
+            &format!("film({{ size: [16, 16], fps: 30, duration: 1 }}); video('p%04d.png', {{ rate: 30, time: ({start} + 0.5) / 30 }});"),
+            0,
+            dir.path(),
+            1,
+        );
+        assert_eq!(s.problems, vec![], "picture {start}");
+        let want = (38 + start) * 2;
+        assert!((s.at(8, 8)[0] as i32 - want).abs() <= 1, "picture {start} shows {} and not {want}", s.at(8, 8)[0]);
+    }
+    let none = shoot_in("film({ size: [16, 16] }); video('q%04d.png', { rate: 30 });", 0, dir.path(), 1);
+    assert!(none.problems[0].message.contains("There are no pictures like"), "{}", none.problems[0].message);
+}
+
+#[test]
+fn a_clip_with_clear_parts_mixes_with_the_picture_below() {
+    let dir = tempfile::tempdir().unwrap();
+    for i in 0..3 {
+        image::RgbaImage::from_fn(64, 64, |x, _| image::Rgba([255, 0, 0, if x < 32 { 128 } else { 0 }])).save(dir.path().join(format!("{i:03}.png"))).unwrap();
+    }
+    let s = shoot_in("film({ size: [64, 64], fps: 30, duration: 1 }); solid('#0000ff'); video('%03d.png', { rate: 30 });", 1, dir.path(), 1);
+    assert_eq!(s.problems, vec![]);
+    s.is(10, 32, [128, 0, 127]);
+    s.is(50, 32, [0, 0, 255]);
+}
+
+#[test]
 fn an_export_has_every_frame_the_right_colours_and_the_right_loudness() {
     let dir = tempfile::tempdir().unwrap();
     ffmpeg(&["-f", "lavfi", "-i", "sine=frequency=330:duration=3,volume=0.2", dir.path().join("tone.wav").to_str().unwrap()]);

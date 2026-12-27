@@ -52,7 +52,10 @@ pub struct Input<'a> {
 fn rows<'a>(layers: &'a [Layer], depth: usize, out: &mut Vec<(usize, &'a Layer)>) {
     for layer in layers.iter().rev() {
         out.push((depth, layer));
-        if let Kind::Group { layers } = &layer.kind {
+        // A part of a pack is one thing here. Its layers belong to the pack.
+        if let Kind::Group { layers } = &layer.kind
+            && layer.part.is_none()
+        {
             rows(layers, depth + 1, out);
         }
     }
@@ -170,7 +173,7 @@ pub fn show(ui: &mut Ui, view: &mut View, input: &Input) -> Did {
                 bars.rect_stroke(bar, CornerRadius::same(4), Stroke::new(1.5, theme::ACCENT), StrokeKind::Inside);
             }
             for t in layer.key_times() {
-                diamond(&bars, pos2(x(t).clamp(bar.left() + 4.0, bar.right() - 4.0), bar.center().y), Color32::from_white_alpha(205));
+                diamond(&bars, pos2(inside_bar(x(t), bar), bar.center().y), Color32::from_white_alpha(205));
             }
             if response.clicked() {
                 did.line = layer.line.map(|l| (l, layer.file.clone()));
@@ -256,6 +259,11 @@ fn wave_line(p: &egui::Painter, r: Rect, peaks: &[f32], part: impl Fn(f32) -> f6
 fn named(response: Response, layer: &Layer) -> Response {
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Layer {}", layer.name)));
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A key at the edge of a bar moves inside it. In a bar of a few pixels, it sits in the middle.
+fn inside_bar(x: f32, bar: Rect) -> f32 {
+    if bar.width() > 8.0 { x.clamp(bar.left() + 4.0, bar.right() - 4.0) } else { bar.center().x }
 }
 
 fn diamond(p: &egui::Painter, c: egui::Pos2, color: Color32) {

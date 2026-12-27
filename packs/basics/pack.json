@@ -1,0 +1,157 @@
+{
+  "format": 1,
+  "name": "basics",
+  "version": "1.0.0",
+  "about": "Titles, captions and endings for any film, tall or wide",
+  "author": "urmzd",
+  "license": "Apache-2.0",
+  "parts": {
+    "titleCard": {
+      "about": "A big title with a small label above it",
+      "file": "parts/title-card.js",
+      "main": "title",
+      "length": 3,
+      "snippet": "titleCard('The first title', { at: 0, label: 'Part one' });",
+      "options": {
+        "title": { "type": "text", "default": "Your title", "about": "The big words" },
+        "label": { "type": "text", "default": "", "about": "Small words above the title" },
+        "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the title" },
+        "accent": { "type": "color", "default": "#e8784a", "about": "The colour of the label and the line" },
+        "align": { "type": "choice", "default": "left", "choices": ["left", "center"], "about": "Where the words line up" },
+        "size": { "type": "number", "default": 132, "min": 10, "fixed": true, "about": "Letter size for a frame that is 1080 pixels on its short side" }
+      }
+    },
+    "lowerThird": {
+      "about": "The name of a person and what they do, at the bottom",
+      "file": "parts/lower-third.js",
+      "main": "person",
+      "length": 4,
+      "snippet": "lowerThird('Ana Silva', { at: 1, role: 'Director' });",
+      "options": {
+        "person": { "type": "text", "default": "Full name", "about": "The name" },
+        "role": { "type": "text", "default": "", "about": "What the person does" },
+        "color": { "type": "color", "default": "#ffffff", "about": "The colour of the name" },
+        "accent": { "type": "color", "default": "#e8784a", "about": "The colour of the bar" },
+        "shade": { "type": "number", "default": 0.6, "min": 0, "max": 1, "fixed": true, "about": "How dark the bottom of the picture gets, so the words stay readable" }
+      }
+    },
+    "captions": {
+      "about": "Spoken words at the bottom. Each line has its second",
+      "file": "parts/captions.js",
+      "main": "lines",
+      "snippet": "captions([[0.5, 'The first line'], [2, 'and the next one']]);",
+      "options": {
+        "lines": { "type": "list", "default": [[0, "A line of speech"]], "about": "[second, words], or [second, words, last second]" },
+        "color": { "type": "color", "default": "#ffffff", "about": "The colour of the words" },
+        "size": { "type": "number", "default": 58, "min": 8, "fixed": true, "about": "Letter size for a frame that is 1080 pixels on its short side" },
+        "height": { "type": "number", "default": 0.82, "min": 0, "max": 1, "fixed": true, "about": "How far down the words sit. 1 is the bottom" }
+      }
+    },
+    "bigWords": {
+      "about": "One word at a time, as large as the frame",
+      "file": "parts/big-words.js",
+      "main": "words",
+      "snippet": "bigWords('Say it with force', { at: 0, every: 0.5 });",
+      "options": {
+        "words": { "type": "text", "default": "One word at a time", "about": "The words" },
+        "every": { "type": "number", "default": 0.5, "min": 0.05, "fixed": true, "about": "Seconds for each word. A beat of the song works well" },
+        "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the words" }
+      }
+    },
+    "countUp": {
+      "about": "A number that runs to its value",
+      "file": "parts/count-up.js",
+      "main": "value",
+      "length": 3,
+      "snippet": "countUp(1200, { at: 0, label: 'films made' });",
+      "options": {
+        "value": { "type": "number", "default": 100, "fixed": true, "about": "The last number" },
+        "start": { "type": "number", "default": 0, "fixed": true, "about": "The first number" },
+        "time": { "type": "number", "default": 1.4, "min": 0.1, "fixed": true, "about": "Seconds that it runs" },
+        "before": { "type": "text", "default": "", "about": "In front of the number, such as $" },
+        "after": { "type": "text", "default": "", "about": "Behind the number, such as %" },
+        "label": { "type": "text", "default": "", "about": "Small words under the number" },
+        "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the number" },
+        "accent": { "type": "color", "default": "#e8784a", "about": "The colour of the label" }
+      }
+    },
+    "progress": {
+      "about": "A thin bar that fills as the film runs",
+      "file": "parts/progress.js",
+      "snippet": "progress({ color: '#e8784a' });",
+      "options": {
+        "color": { "type": "color", "default": "#e8784a", "about": "The colour of the bar" },
+        "thickness": { "type": "number", "default": 10, "min": 1, "fixed": true, "about": "Height of the bar for a frame that is 1080 pixels on its short side" },
+        "side": { "type": "choice", "default": "bottom", "choices": ["bottom", "top"], "about": "Where the bar sits" }
+      }
+    },
+    "endCard": {
+      "about": "The last frame: a name, a line and a background",
+      "file": "parts/end-card.js",
+      "main": "title",
+      "length": 3,
+      "snippet": "endCard('Your name', { at: 2, line: 'yoursite.com' });",
+      "options": {
+        "title": { "type": "text", "default": "Your name", "about": "The big words" },
+        "line": { "type": "text", "default": "", "about": "Small words under them, such as an address" },
+        "background": { "type": "color", "default": "#17181a", "about": "The colour behind the words" },
+        "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the words" },
+        "accent": { "type": "color", "default": "#e8784a", "about": "The colour of the line between them" }
+      }
+    }
+  },
+  "effects": {
+    "dream": {
+      "about": "A soft, bright haze",
+      "file": "effects/dream.wgsl",
+      "main": "strength",
+      "passes": 3,
+      "snippet": "dream(0.5)",
+      "options": {
+        "strength": { "type": "number", "default": 0.5, "min": 0, "max": 1, "about": "How much haze" },
+        "radius": { "type": "number", "default": 50, "min": 0, "about": "How soft the haze is, in pixels" }
+      }
+    },
+    "duotone": {
+      "about": "Two colours: one for the dark parts, one for the bright parts",
+      "file": "effects/duotone.wgsl",
+      "snippet": "duotone({ dark: '#1d1147', bright: '#ffb26b' })",
+      "options": {
+        "dark": { "type": "color", "default": "#1d1147", "about": "The colour of the dark parts" },
+        "bright": { "type": "color", "default": "#ffb26b", "about": "The colour of the bright parts" }
+      }
+    },
+    "halftone": {
+      "about": "Printed dots, as in an old newspaper",
+      "file": "effects/halftone.wgsl",
+      "main": "size",
+      "snippet": "halftone({ size: 14 })",
+      "options": {
+        "size": { "type": "number", "default": 14, "min": 3, "about": "Distance between two dots in pixels" },
+        "angle": { "type": "number", "default": 30, "about": "How far the rows of dots turn, in degrees" },
+        "ink": { "type": "color", "default": "#1b1a19", "about": "The colour of the dots" },
+        "paper": { "type": "color", "default": "#f3ead9", "about": "The colour behind the dots" }
+      }
+    },
+    "scanlines": {
+      "about": "The lines and the curved glass of an old screen",
+      "file": "effects/scanlines.wgsl",
+      "main": "strength",
+      "snippet": "scanlines(0.5)",
+      "options": {
+        "strength": { "type": "number", "default": 0.5, "min": 0, "max": 1, "about": "How dark the lines are" },
+        "gap": { "type": "number", "default": 6, "min": 2, "about": "Distance between two lines in pixels" },
+        "curve": { "type": "number", "default": 0.08, "min": 0, "max": 0.5, "about": "How far the glass bends" }
+      }
+    }
+  },
+  "looks": {
+    "noir": { "about": "Deep black and white with heavy edges", "grade": { "saturation": 0, "contrast": 1.6, "brightness": 0.92 }, "vignette": { "strength": 0.8, "size": 0.15 } },
+    "faded": { "about": "Old, warm and low in contrast", "grade": { "saturation": 0.7, "contrast": 0.86, "brightness": 1.08, "warmth": 0.25 }, "vignette": { "strength": 0.25 } },
+    "night": { "about": "Cold and dark", "grade": { "saturation": 0.6, "contrast": 1.2, "brightness": 0.72, "warmth": -0.45 }, "vignette": { "strength": 0.6 } }
+  },
+  "templates": {
+    "reel": { "about": "A tall film: big words, a title and an ending", "file": "templates/reel.js" },
+    "talk": { "about": "A wide film: a title, a speaker with captions, a number and an ending", "file": "templates/talk.js" }
+  }
+}

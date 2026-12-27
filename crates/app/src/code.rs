@@ -2,7 +2,7 @@
 
 use crate::theme;
 use eframe::egui::{Color32, TextFormat, text::LayoutJob};
-use native_editor_core::LIB;
+use native_editor_core::Shelf;
 use std::ops::Range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,16 +55,12 @@ const WORDS: &[&str] = &[
     "while",
 ];
 
-fn is_known(name: &str) -> bool {
-    matches!(name, "film" | "json")
-        || LIB.layers.get(name).is_some()
-        || LIB.effects.get(name).is_some()
-        || LIB.sound_effects.get(name).is_some()
-        || LIB.tools.get(name).is_some()
+fn is_known(shelf: &Shelf, name: &str) -> bool {
+    matches!(name, "json") || shelf.find(name).is_some()
 }
 
 /// Splits a script into parts. The parts cover the whole text.
-pub fn parts(text: &str) -> Vec<(Range<usize>, Part)> {
+pub fn parts(shelf: &Shelf, text: &str) -> Vec<(Range<usize>, Part)> {
     let b = text.as_bytes();
     let mut out: Vec<(Range<usize>, Part)> = vec![];
     let mut i = 0;
@@ -107,7 +103,7 @@ pub fn parts(text: &str) -> Vec<(Range<usize>, Part)> {
                 let after_dot = start > 0 && b[start - 1] == b'.' && (start < 2 || b[start - 2] != b'.');
                 if WORDS.contains(&name) && !after_dot && !(name == "from" && next == Some(&b':')) {
                     Part::Word
-                } else if next == Some(&b'(') && !after_dot && is_known(name) {
+                } else if next == Some(&b'(') && !after_dot && is_known(shelf, name) {
                     Part::Call
                 } else if next == Some(&b':') {
                     Part::Option
@@ -135,10 +131,10 @@ pub fn parts(text: &str) -> Vec<(Range<usize>, Part)> {
 }
 
 /// The script with its colours, for the editor.
-pub fn paint(text: &str) -> LayoutJob {
+pub fn paint(shelf: &Shelf, text: &str) -> LayoutJob {
     let mut job = LayoutJob::default();
     job.wrap.max_width = f32::INFINITY;
-    for (range, part) in parts(text) {
+    for (range, part) in parts(shelf, text) {
         let color: Color32 = match part {
             Part::Comment => theme::COMMENT,
             Part::Text => theme::STRING,
@@ -154,9 +150,9 @@ pub fn paint(text: &str) -> LayoutJob {
 }
 
 /// Where a new statement can go: after the statement that holds `at`, never inside its brackets.
-pub fn statement_end(text: &str, at: usize) -> usize {
+pub fn statement_end(shelf: &Shelf, text: &str, at: usize) -> usize {
     let mut depth = 0i32;
-    for (range, part) in parts(text) {
+    for (range, part) in parts(shelf, text) {
         let inside = matches!(part, Part::Other);
         for (i, c) in text[range.clone()].char_indices() {
             if inside {
@@ -176,8 +172,8 @@ pub fn statement_end(text: &str, at: usize) -> usize {
 }
 
 /// The library function whose brackets hold the cursor, and the option under the cursor.
-pub fn call_at(text: &str, at: usize) -> Option<(&str, Option<&str>)> {
-    let all = parts(text);
+pub fn call_at<'a>(shelf: &Shelf, text: &'a str, at: usize) -> Option<(&'a str, Option<&'a str>)> {
+    let all = parts(shelf, text);
     let mut open: Vec<Option<&str>> = vec![];
     let mut name: Option<&str> = None;
     let mut word: Option<&str> = None;
@@ -214,8 +210,34 @@ pub fn call_at(text: &str, at: usize) -> Option<(&str, Option<&str>)> {
         }
     }
     let call = open.into_iter().rev().flatten().next()?;
-    let word = word.filter(|w| LIB.options(call).is_some_and(|o| o.iter().any(|(n, _)| n == w)));
+    let word = word.filter(|w| shelf.find(call).is_some_and(|f| f.options.iter().any(|(n, _)| n == w)));
     Some((call, word))
+}
+
+/// The script with one more import. A pack that is already imported gets the name in its own line.
+pub fn with_import(text: &str, pack: &str, name: &str) -> String {
+    for line in text.lines().filter(|l| l.trim_start().starts_with("import")) {
+        let Some((names, from)) = line.split_once('{').and_then(|(_, r)| r.split_once('}')) else { continue };
+        if from.contains(&format!("'{pack}'")) || from.contains(&format!("\"{pack}\"")) {
+            if names.split(',').any(|n| n.trim() == name) {
+                return text.to_string();
+            }
+            let list = names.trim().trim_end_matches(',');
+            return text.replacen(
+                line,
+                &line.replacen(&format!("{{{names}}}"), &format!("{{ {list}{}{name} }}", if list.is_empty() { "" } else { ", " }), 1),
+                1,
+            );
+        }
+    }
+    // After the comments at the top, before the first statement.
+    let head: usize = text.split_inclusive('\n').take_while(|l| l.trim_start().starts_with("//")).map(str::len).sum();
+    format!(
+        "{}import {{ {name} }} from '{pack}';\n{}{}",
+        &text[..head],
+        if text[head..].starts_with('\n') || text[head..].starts_with("import") || text[head..].is_empty() { "" } else { "\n" },
+        &text[head..]
+    )
 }
 
 /// The spaces at the start of the line that holds `at`, and more after an open bracket.
@@ -237,14 +259,18 @@ pub fn line_start(text: &str, line: usize) -> usize {
 mod tests {
     use super::*;
 
+    fn shelf() -> Shelf {
+        Shelf::open(std::path::Path::new("/nowhere"))
+    }
+
     fn named(text: &str) -> Vec<(&str, Part)> {
-        parts(text).into_iter().filter(|(_, p)| *p != Part::Other).map(|(r, p)| (&text[r], p)).collect()
+        parts(&shelf(), text).into_iter().filter(|(_, p)| *p != Part::Other).map(|(r, p)| (&text[r], p)).collect()
     }
 
     #[test]
     fn parts_cover_the_text_and_name_what_they_are() {
         let text = "const a = solid({ color: '#fff' }); // é (\n`x${1}` 0.5 ...rest a.solid(1) 'open\nfilm()";
-        assert_eq!(parts(text).iter().map(|(r, _)| &text[r.clone()]).collect::<String>(), text);
+        assert_eq!(parts(&shelf(), text).iter().map(|(r, _)| &text[r.clone()]).collect::<String>(), text);
         let n = named(text);
         assert!(n.contains(&("const", Part::Word)) && n.contains(&("solid", Part::Call)) && n.contains(&("color", Part::Option)));
         assert!(n.contains(&("'#fff'", Part::Text)) && n.contains(&("// é (", Part::Comment)) && n.contains(&("0.5", Part::Number)));
@@ -256,22 +282,41 @@ mod tests {
     fn a_new_statement_goes_after_the_whole_statement() {
         let text = "film({\n  fps: 30, // }\n});\nsolid();\n";
         let at = text.find("fps").unwrap();
-        assert_eq!(&text[statement_end(text, at)..], "solid();\n");
-        assert_eq!(statement_end("solid()", 3), 7);
-        assert_eq!(statement_end("", 0), 0);
+        assert_eq!(&text[statement_end(&shelf(), text, at)..], "solid();\n");
+        assert_eq!(statement_end(&shelf(), "solid()", 3), 7);
+        assert_eq!(statement_end(&shelf(), "", 0), 0);
     }
 
     #[test]
     fn the_cursor_knows_its_function() {
         let text = "adjustment([grade({ contrast: 1.1 }), blur(4)]);";
         let at = |s: &str| text.find(s).unwrap() + 1;
-        assert_eq!(call_at(text, at("contrast")), Some(("grade", Some("contrast"))));
-        assert_eq!(call_at(text, at("1.1")), Some(("grade", None)));
-        assert_eq!(call_at(text, at("4")), Some(("blur", None)));
-        assert_eq!(call_at(text, at("blur")), Some(("blur", None)));
-        assert_eq!(call_at(text, at("(")), Some(("adjustment", None)));
-        assert_eq!(call_at(text, 0), Some(("adjustment", None)), "the start of a name is in the name");
-        assert_eq!(call_at("const a = 1;", 4), None);
+        assert_eq!(call_at(&shelf(), text, at("contrast")), Some(("grade", Some("contrast"))));
+        assert_eq!(call_at(&shelf(), text, at("1.1")), Some(("grade", None)));
+        assert_eq!(call_at(&shelf(), text, at("4")), Some(("blur", None)));
+        assert_eq!(call_at(&shelf(), text, at("blur")), Some(("blur", None)));
+        assert_eq!(call_at(&shelf(), text, at("(")), Some(("adjustment", None)));
+        assert_eq!(call_at(&shelf(), text, 0), Some(("adjustment", None)), "the start of a name is in the name");
+        assert_eq!(call_at(&shelf(), "const a = 1;", 4), None);
+    }
+
+    #[test]
+    fn an_import_goes_to_the_top_or_into_its_own_line() {
+        assert_eq!(with_import("// a\n// b\nfilm();\n", "basics", "dream"), "// a\n// b\nimport { dream } from 'basics';\n\nfilm();\n");
+        assert_eq!(with_import("import { dream } from 'basics';\nfilm();", "basics", "dream"), "import { dream } from 'basics';\nfilm();");
+        assert_eq!(with_import("import { dream } from 'basics';\nfilm();", "basics", "endCard"), "import { dream, endCard } from 'basics';\nfilm();");
+        assert_eq!(
+            with_import("import { a } from './b.js';\nfilm();", "basics", "dream"),
+            "import { dream } from 'basics';\nimport { a } from './b.js';\nfilm();"
+        );
+        assert_eq!(with_import("", "basics", "dream"), "import { dream } from 'basics';\n");
+    }
+
+    #[test]
+    fn a_part_of_a_pack_is_a_function_too() {
+        let text = "titleCard('Hello', { label: 'a' });";
+        assert_eq!(call_at(&shelf(), text, text.find("label").unwrap() + 1), Some(("titleCard", Some("label"))));
+        assert!(parts(&shelf(), text).iter().any(|(r, p)| &text[r.clone()] == "titleCard" && *p == Part::Call));
     }
 
     #[test]

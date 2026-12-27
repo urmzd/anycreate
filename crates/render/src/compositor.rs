@@ -222,6 +222,11 @@ impl Compositor {
         self.media.tick();
         let encoder = self.gpu.device.create_command_encoder(&Default::default());
         let mut job = Job { film, frame, seconds: film.seconds(frame), size, pixel: film.size[0] as f32 / size[0] as f32, encoder, problems: vec![] };
+        for font in &film.fonts {
+            if let Err(message) = self.letters.load(self.media.root().join(font)) {
+                job.problems.push(Problem { line: None, file: None, message });
+            }
+        }
         self.spare.retain(|p| p.size == size);
         let b = film.background;
         let done =

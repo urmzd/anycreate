@@ -19,6 +19,8 @@ A film is a JavaScript file. The core runs it and makes plain data. The renderer
 - **ffmpeg only decodes sound.** The mix, the effects and the listening are in `crates/render/src/sound.rs`, so the window and the export always sound the same.
 - **No private footage, names or stories** in this repository, its tests or its pull requests.
 - Text for people is short, in plain words, with no em dashes.
+- **A pack speaks the language of the library.** Its options use the same format, so checks, help and the menu need no second path.
+- **Pack code is not trusted.** It reads only its own files. Each new way to name a file must go through `own` in `prelude.js`, with a case in `a_pack_cannot_leave_its_folder`.
 
 ## Add an effect
 
@@ -31,6 +33,14 @@ Three tests then check it: the snippet runs, the shader exists, and the effect c
 ## Add a sound effect
 
 Add it to `soundEffects` in `library.json`, and to `apply` in `crates/render/src/sound.rs`. A test checks that it changes a sound and does not run away.
+
+## Change the built-in pack
+
+Edit `packs/basics`. A new file also goes into the list in `crates/core/src/packs.rs`. Run `just packs`, and look at the pictures in `target/packs`.
+
+## Change a skill
+
+The skills are in `crates/app/skills`. They are part of the program, so change them in the same pull request as the behaviour.
 
 ## Check a change
 

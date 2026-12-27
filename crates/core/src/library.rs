@@ -43,6 +43,12 @@ impl<T> Ordered<T> {
     }
 }
 
+impl<T> Default for Ordered<T> {
+    fn default() -> Self {
+        Self(vec![])
+    }
+}
+
 impl<T: Serialize> Serialize for Ordered<T> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         s.collect_map(self.0.iter().map(|(k, v)| (k, v)))
@@ -111,6 +117,22 @@ pub struct Tool {
 }
 
 impl Library {
+    /// What a function of the language is for.
+    pub fn about(&self, name: &str) -> Option<&str> {
+        let entry = self
+            .layers
+            .get(name)
+            .or_else(|| self.effects.get(name))
+            .or_else(|| self.sound_effects.get(name))
+            .or_else(|| (name == "film").then_some(&self.film));
+        entry.map(|e| e.about.as_str()).or_else(|| self.tools.get(name).map(|t| t.about.as_str()))
+    }
+
+    /// Whether the language already has a function with this name.
+    pub fn is_function(&self, name: &str) -> bool {
+        self.about(name).is_some() || matches!(name, "json" | "ease" | "clamp" | "mix" | "random" | "noise")
+    }
+
     /// The options of a function, its own first and the shared ones after them.
     pub fn options(&self, name: &str) -> Option<Vec<(&str, &Opt)>> {
         fn join(own: &'static Options, shared: &'static Options) -> Vec<(&'static str, &'static Opt)> {

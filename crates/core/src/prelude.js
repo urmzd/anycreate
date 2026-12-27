@@ -4,6 +4,12 @@
 (() => {
   'use strict';
   const LIB = JSON.parse(__library);
+  // The host functions stay in here. A script and a pack cannot call them.
+  const FILM = __film;
+  const readFile = __read, hearFile = __hear, readPack = __pack, filled = JSON.parse(__inputs);
+  for (const k of ['__film', '__library', '__read', '__hear', '__pack', '__inputs', 'eval', 'Function']) delete globalThis[k];
+  // Code that is made from text has no file and no line, so the checks below could not see where it comes from.
+  for (const f of [function () {}, async function () {}, function* () {}, async function* () {}]) Object.defineProperty(Object.getPrototypeOf(f), 'constructor', { value: undefined });
   const HERE = 'native-editor:prelude';
 
   // ---------- Errors that name the line of the film ----------
@@ -14,7 +20,13 @@
     }
     return { file: null, line: null };
   }
-  const where = () => place(new Error().stack);
+  const where = () => { const { stack } = new Error(); return { ...place(stack), called: caller(stack) }; };
+  // The outermost line of the film. With a helper such as shot(), it is the line that calls the helper.
+  function caller(stack) {
+    let line = null;
+    for (const row of String(stack).split('\n')) { const m = row.match(/([^()\s]+?):(\d+)(?::\d+)?\)?\s*$/); if (m && m[1] === FILM) line = +m[2]; }
+    return line;
+  }
   function fail(message, spot = where()) {
     const e = new Error(message);
     e.film = spot;
@@ -143,6 +155,30 @@
     return f;
   }
 
+  // ---------- Packs ----------
+  const packs = {}, fonts = [], trusted = new Set();
+  let inside = null; // the pack whose code runs now
+  let around = { at: 0, to: null }; // the span of the part or the group whose layers are made now
+  let sized = null; // the first part that read the size of the film
+  function packOf(name) {
+    if (!packs[name]) {
+      const p = JSON.parse(readPack(name));
+      if (p.error) fail(p.error);
+      packs[name] = p;
+      for (const f of p.manifest.fonts ?? []) fonts.push(p.base + f);
+    }
+    return packs[name];
+  }
+  // Pack code can use its own files, and the files that the film handed to it. Nothing else.
+  function own(path, spot) {
+    const pack = inside ?? spot.file?.match(/^pack:([^/]+)/)?.[1];
+    if (!pack || trusted.has(path)) return path;
+    const { base } = packOf(pack);
+    if (/(^|[\\/])\.\.([\\/]|$)/.test(path) || !base) fail(`The pack ${pack} asked for '${path}'. A pack can only use its own files.`, spot);
+    return path.startsWith(base) ? path : /^[\\/]/.test(path) || /^[a-z]:/i.test(path) ? fail(`The pack ${pack} asked for '${path}'. A pack can only use its own files.`, spot) : base + path;
+  }
+  const words = (name) => cap(name.replace(/([A-Z])/g, ' $1').toLowerCase());
+
   // ---------- The film ----------
   let settings = null, settingsSpot = null;
   const top = [], markers = [], sounds = [], grids = [];
@@ -151,8 +187,35 @@
   function film(given = {}) {
     const spot = where();
     known('film', given, LIB.film.options, spot);
+    if (inside) fail(`The pack ${inside} calls film. Only a film or a template can.`, spot);
     if (settings) fail(`film is already set on line ${settingsSpot.line}. Call it once.`, spot);
+    if (sized) fail(`Call film before ${sized.name} on line ${sized.spot.line}. A part of a pack reads the size of the film.`, spot);
     settings = given; settingsSpot = spot;
+  }
+  // What a person can fill in. Values come from the command line, or stay at their defaults.
+  const asked = [];
+  function inputs(spec) {
+    const spot = where();
+    if (asked.length) fail('inputs is already used. Call it once.', spot);
+    if (spec === null || typeof spec !== 'object') fail("inputs needs its fields in braces: inputs({ title: { type: 'text', default: 'Hello' } }).", spot);
+    const out = {};
+    for (const [k, o] of Object.entries(spec)) {
+      if (!['text', 'number', 'color', 'vec2', 'flag', 'choice', 'path', 'list'].includes(o?.type)) fail(`The input ${k} needs a type: text, number, color, vec2, flag, choice, path or list.`, spot);
+      if (o.default === undefined) fail(`The input ${k} needs a default, so the template also runs on its own.`, spot);
+      let v = filled[k] ?? o.default;
+      if (typeof v === 'string' && o.type !== 'text' && o.type !== 'path' && o.type !== 'choice' && o.type !== 'color') { // text from the command line
+        if (o.type === 'number') v = Number(v);
+        else if (o.type === 'flag') v = v === 'true' ? true : v === 'false' ? false : v;
+        else try { v = JSON.parse(v.startsWith('[') ? v : `[${v}]`); } catch { fail(`The input ${k} cannot be read: ${show(v)}.`, spot); }
+      }
+      if (o.type === 'list') { if (!Array.isArray(v)) fail(`The input ${k} must be a list. It got ${show(v)}.`, spot); }
+      else if (['number', 'color', 'vec2'].includes(o.type)) { check(o, one(o.type, v, `The input ${k}`, spot), `The input ${k}`, spot); }
+      else v = fixed(o, v, `The input ${k}`, spot);
+      out[k] = v;
+      asked.push({ name: k, type: o.type, about: String(o.about ?? ''), value: v });
+    }
+    for (const k of Object.keys(filled)) if (!Object.hasOwn(spec, k)) fail(`This film has no input '${k}'.${hint(k, Object.keys(spec))}`, spot);
+    return out;
   }
   function marker(at, name = '') {
     if (!Number.isFinite(at)) fail(`marker needs a film second first: marker(2, 'The drop'). It got ${show(at)}.`);
@@ -181,11 +244,12 @@
   }
   // A sound, as something the picture can follow. Every time that goes in or comes out is a film second.
   function addSound(given, spot) {
+    given = { ...given, file: own(given.file, spot) };
     const start = given.start ?? 0, speed = given.speed ?? 1, at = given.at ?? 0;
     if (given.to != null && given.for != null) fail('audio has both to and for. Keep one.', spot);
     sounds.push({ given, spot });
     let heard = null;
-    const listen = () => { if (!heard) { const r = JSON.parse(__hear(given.file)); if (r.error) fail(`audio('${given.file}'): ${r.error}`, spot); heard = r; } return heard; };
+    const listen = () => { if (!heard) { const r = JSON.parse(hearFile(given.file)); if (r.error) fail(`audio('${given.file}'): ${r.error}`, spot); heard = r; } return heard; };
     const film = (s) => at + (s - start) / speed, source = (t) => start + (t - at) * speed;
     const BANDS = ['all', 'low', 'mid', 'high'];
     const sound = {
@@ -217,7 +281,9 @@
   function add(kind, given, spot, children) {
     known(kind, given, specs[kind], spot);
     if (given.to != null && given.for != null) fail(`${kind} has both to and for. Keep one.`, spot);
-    const layer = { kind, given, spot, children, spec: specs[kind] };
+    if (kind === 'video' || kind === 'image') given = { ...given, file: typeof given.file === 'string' ? own(given.file, spot) : given.file };
+    if (given.mask?.video || given.mask?.image) given = { ...given, mask: { ...given.mask, ...(given.mask.video ? { video: own(String(given.mask.video), spot) } : { image: own(String(given.mask.image), spot) }) } };
+    const layer = { kind, given, spot, children, spec: specs[kind], pack: inside };
     list.push(layer);
     return layer;
   }
@@ -239,10 +305,52 @@
     const [fill, given] = typeof a === 'function' ? [a, b ?? {}] : [b, a ?? {}];
     if (typeof fill !== 'function') fail('group needs a function that adds its layers: group(() => { text("Hello"); }).', spot);
     const layer = add('group', given, spot, []);
-    const outside = list;
-    list = layer.children;
-    try { fill(); } finally { list = outside; }
+    const at = Number.isFinite(given.at) ? given.at : around.at;
+    within(layer, { at, to: Number.isFinite(given.to) ? given.to : Number.isFinite(given.for) ? at + given.for : around.to }, inside, fill);
   }
+  // Runs a function whose layers go into another layer
+  function within(layer, span, pack, fill) {
+    const before = [list, around, inside];
+    [list, around, inside] = [layer.children, span, pack];
+    try { fill(); } finally { [list, around, inside] = before; }
+  }
+
+  // A part of a pack: a function with checked options that fills a group.
+  globalThis.__part = (pack, name, draw) => {
+    const { manifest, base } = packOf(pack), e = manifest.parts[name], spec = { ...COMMON, ...e.options };
+    if (typeof draw !== 'function') fail(`${e.file} of the pack ${pack} must export a function: export default ({ ... }) => { ... }.`, { file: `pack:${pack}/${e.file}`, line: 1 });
+    return (first, second) => {
+      const spot = where();
+      const plain = first === undefined || (first !== null && typeof first === 'object' && !Array.isArray(first) && !first[made]);
+      if (!plain && !e.main) fail(`${name} takes its options in braces: ${e.snippet}`, spot);
+      const given = plain ? first ?? {} : { ...(second ?? {}), [e.main]: first };
+      known(name, given, spec, spot);
+      if (given.to != null && given.for != null) fail(`${name} has both to and for. Keep one.`, spot);
+      if (!settings) sized ??= { name, spot };
+      const options = {};
+      for (const [k, o] of Object.entries(e.options)) {
+        const v = given[k] ?? o.default;
+        if (v == null) options[k] = null;
+        else if (typeof v === 'function' && ['number', 'vec2', 'color'].includes(o.type)) { if (o.fixed) fail(`${name} ${k} cannot change over time. Give it one value.`, spot); options[k] = v; }
+        else if (['number', 'vec2', 'color'].includes(o.type)) { check(o, one(o.type, v, `${name} ${k}`, spot), `${name} ${k}`, spot); options[k] = v; }
+        else if (o.type === 'list') { if (!Array.isArray(v)) fail(`${name} ${k} must be a list. It got ${show(v)}.`, spot); options[k] = v; }
+        else options[k] = fixed(o, v, `${name} ${k}`, spot);
+        if (o.type === 'path' && given[k] != null) trusted.add(options[k]);
+      }
+      const at = given.at ?? around.at, end = settings?.duration ?? around.to;
+      const to = given.to ?? (given.for != null ? at + given.for : e.length != null ? Math.min(at + e.length, around.to ?? end ?? Infinity) : around.to ?? end ?? at + 4);
+      if (!Number.isFinite(at) || !(to > at)) fail(`${name} starts at ${show(at)} s and ends at ${show(to)} s. The end must come later.`, spot);
+      const shared = Object.fromEntries(Object.entries(given).filter(([k]) => Object.hasOwn(COMMON, k) && k !== 'for'));
+      const layer = add('group', { name: words(name), ...shared, at, to }, spot, []);
+      layer.part = `${pack}/${name}`;
+      const [w, h] = one('vec2', settings?.size ?? LIB.film.options.size.default, 'film size', spot);
+      const film = { size: [w, h], width: w, height: h, middle: [w / 2, h / 2], unit: Math.min(w, h) / 1080, wide: w > h };
+      const asset = (file) => { if (!base) fail(`The pack ${pack} has no files.`, spot); return own(String(file), { file: `pack:${pack}/${e.file}` }); };
+      within(layer, { at, to }, pack, () => draw({ ...options, at, to, length: to - at, film, asset }));
+    };
+  };
+  globalThis.__packEffect = (pack, name) => { const p = packOf(pack); return effectOf(`${pack}/${name}`, p.manifest.effects[name], p.code[name]); };
+  globalThis.__packLook = (pack, name) => { const l = packOf(pack).manifest.looks[name]; return (given = {}) => { const spot = where(); known(name, given, LIB.hit, spot); return lookOf(l, given, spot); }; };
 
   // ---------- Effects ----------
   const made = Symbol('effect'), moved = Symbol('move'), heardAs = Symbol('sound effect');
@@ -257,15 +365,16 @@
       return { [heardAs]: true, kind, given, spec: e.options, spot };
     };
   }
-  function effect(kind) {
-    const e = LIB.effects[kind], spec = { ...LIB.hit, ...e.options };
+  const effect = (kind) => effectOf(kind, LIB.effects[kind]);
+  function effectOf(kind, e, code) {
+    const spec = { ...LIB.hit, ...e.options };
     return (first = {}, second = {}) => {
       const spot = where();
       const plain = first !== null && typeof first === 'object' && !Array.isArray(first);
       if (!plain && !e.main) fail(`${kind} takes its options in braces: ${e.snippet}.`, spot);
       const given = plain ? first : { ...second, [e.main]: first };
       known(kind, given, spec, spot);
-      return { [made]: true, kind, given, spec, spot, hit: { up: LIB.hit.up.default, down: LIB.hit.down.default, ...(e.hit ?? {}) }, passes: e.passes ?? 1 };
+      return { [made]: true, kind, given, spec, spot, hit: { up: LIB.hit.up.default, down: LIB.hit.down.default, ...(e.hit ?? {}) }, passes: e.passes ?? 1, ...(code && { code }) };
     };
   }
   function shader(code, params = {}) {
@@ -285,7 +394,9 @@
     const spot = where();
     if (!Object.hasOwn(LIB.looks, name)) fail(`There is no look '${name}'.${hint(name, Object.keys(LIB.looks))}`, spot);
     known('look', given, LIB.hit, spot);
-    const l = LIB.looks[name];
+    return lookOf(LIB.looks[name], given, spot);
+  }
+  function lookOf(l, given, spot) {
     return [effects.grade({ ...l.grade, ...given }), effects.vignette({ ...l.vignette, ...given })].map((e) => ({ ...e, spot }));
   }
   const SIDES = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
@@ -311,6 +422,9 @@
   }
   function check(o, v, what, spot) {
     if (o.type !== 'number') return v;
+    // A sum such as 0.1 + 0.2 can pass a limit by a hair. That is not a mistake.
+    if (o.min != null && v[0] < o.min && v[0] > o.min - 1e-4) return [o.min];
+    if (o.max != null && v[0] > o.max && v[0] < o.max + 1e-4) return [o.max];
     if (o.min != null && v[0] < o.min) fail(`${what} must be ${o.min} or more. It got ${tidy(v[0])}.`, spot);
     if (o.max != null && v[0] > o.max) fail(`${what} must be ${o.max} or less. It got ${tidy(v[0])}.`, spot);
     return v;
@@ -368,6 +482,11 @@
   }
 
   function finishLayer(l, F, parent) {
+    const before = inside;
+    inside = l.pack ?? null; // a value of a pack layer is still code of the pack
+    try { return finishOne(l, F, parent); } finally { inside = before; }
+  }
+  function finishOne(l, F, parent) {
     const { kind, given: g, spec, spot } = l;
     const what = (k) => `${kind} ${k}`;
     const at = g.at == null ? parent.at : fixed(spec.at, g.at, what('at'), spot);
@@ -400,7 +519,7 @@
       effects.push({ ...smear, spot });
     }
 
-    const o = { kind, name: V('name') ?? title(l), line: spot.line, file: spot.file, at, to, on: V('on'), blend: V('blend'),
+    const o = { kind, name: V('name') ?? title(l), line: spot.line, called: spot.called, file: spot.file, at, to, on: V('on'), blend: V('blend'),
       position: track(spec.position, position, what('position'), { at, to: Math.max(at, span.to) }, spot, F), anchor: T('anchor'), scale: T('scale'), rotation: T('rotation'),
       opacity: track({ ...spec.opacity, min: null, max: null }, typeof opacity === 'function' ? Object.assign((t, i) => clamp(opacity(t, i)), { keys: opacity.keys }) : clamp(one('number', opacity, what('opacity'), spot)[0]), what('opacity'), { at, to: Math.max(at, span.to) }, spot, F),
       effects: effects.map((e) => finishEffect(e, { at, to: Math.max(at, span.to) }, F, kind)) };
@@ -440,7 +559,7 @@
         o.width = V('width') ?? W * 0.88; o.color = T('color'); o.starts = V('starts');
         o.reveal = o.starts && g.reveal == null ? 'words' : V('reveal'); break;
       case 'rect': case 'ellipse': o.size = T('size'); o.color = T('color'); o.stroke = T('stroke'); if (kind === 'rect') o.radius = T('radius'); break;
-      case 'group': o.layers = l.children.map((c) => finishLayer(c, F, live)); break;
+      case 'group': if (l.part) o.part = l.part; o.layers = l.children.map((c) => finishLayer(c, F, live)); break;
     }
     return o;
   }
@@ -472,7 +591,7 @@
       if (typeof d.under !== 'string') fail(`duck needs the name of a sound: duck: 'Voice'. It got ${show(d.under)}.`, spot);
       duck = Object.fromEntries(Object.entries(D).map(([k, o]) => [k, fixed(o, d[k] ?? o.default, `duck ${k}`, spot)]));
     }
-    return { source: g.file, name: V('name') ?? String(g.file).split('/').at(-1), line: spot.line, file: spot.file, at, to, start: V('start'), speed: V('speed'), fadeIn: V('fadeIn'), fadeOut: V('fadeOut'), loop: V('loop'), on: V('on'), duck, effects,
+    return { source: g.file, name: V('name') ?? String(g.file).split('/').at(-1), line: spot.line, called: spot.called, file: spot.file, at, to, start: V('start'), speed: V('speed'), fadeIn: V('fadeIn'), fadeOut: V('fadeOut'), loop: V('loop'), on: V('on'), duck, effects,
       gain: track(A.gain, g.gain ?? 0, what('gain'), span, spot, F), pan: track(A.pan, g.pan ?? 0, what('pan'), span, spot, F) };
   }
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -498,13 +617,13 @@
       const names = audio.filter((b) => b !== a).map((b) => b.name);
       if (!names.includes(a.duck.under)) fail(`duck: there is no other sound named '${a.duck.under}'.${names.length ? hint(a.duck.under, names) : ''}`, { file: a.file, line: a.line });
     }
-    return JSON.stringify({ ...F, background: rgba(g.background ?? S.background.default, 'film background', spot), loudness: V('loudness'), layers, audio, markers, beats: grids });
+    return JSON.stringify({ ...F, background: rgba(g.background ?? S.background.default, 'film background', spot), loudness: V('loudness'), layers, audio, markers, beats: grids, fonts, inputs: asked });
   };
 
   const effects = Object.fromEntries(Object.keys(LIB.effects).map((k) => [k, effect(k)]));
   const soundEffects = Object.fromEntries(Object.keys(LIB.soundEffects).map((k) => [k, soundEffect(k)]));
   const layers = Object.fromEntries(Object.entries(LIB.layers).filter(([k]) => k !== 'group').map(([k, l]) => [k, maker(k, l.main)]));
-  const globals = { film, marker, beats, audio, group, ...layers, ...effects, ...soundEffects, shader, look, slide, keys, curve, ramp, ease: EASE, clamp, mix: blend, random, noise,
-    json: (path) => { try { return JSON.parse(__read(String(path))); } catch (e) { return fail(`json('${path}'): ${e.message}`); } } };
+  const globals = { film, inputs, marker, beats, audio, group, ...layers, ...effects, ...soundEffects, shader, look, slide, keys, curve, ramp, ease: EASE, clamp, mix: blend, random, noise,
+    json: (path) => { const file = own(String(path), where()); try { return JSON.parse(readFile(file)); } catch (e) { return fail(`json('${path}'): ${e.message}`); } } };
   for (const [k, v] of Object.entries(globals)) Object.defineProperty(globalThis, k, { value: v, writable: true, configurable: true, enumerable: true });
 })();

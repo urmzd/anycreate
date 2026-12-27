@@ -146,6 +146,30 @@ fn a_search_in_the_menu_and_enter_adds_the_first_match() {
 }
 
 #[test]
+fn the_menu_adds_a_part_of_a_pack_with_its_import() {
+    let mut d = Desk::new("// My film\nfilm({ duration: 6 });\nsolid('#203040');\n");
+    d.settle();
+    d.harness.get_by_label("Layer Solid").click();
+    d.settle();
+    d.harness.get_by_label("Add").click();
+    d.harness.run_steps(4);
+    d.harness.get_by_role(Role::TextInput).type_text("lower");
+    d.harness.run_steps(3);
+    d.shot("12-pack-menu");
+    d.harness.get_by_label("Add lowerThird").click();
+    d.until("the part is there", |h| h.state().film().is_some_and(|f| f.layers.len() == 2));
+    d.settle();
+    assert_eq!(
+        d.harness.state().text(),
+        "// My film\nimport { lowerThird } from 'basics';\n\nfilm({ duration: 6 });\nsolid('#203040');\nlowerThird('Ana Silva', { at: 1, role: 'Director' });\n"
+    );
+    assert_eq!(d.harness.state().line_of_cursor(), 6);
+    d.harness.get_by_label("Layer Lower third").click();
+    d.settle();
+    d.shot("13-pack");
+}
+
+#[test]
 fn enter_keeps_the_indent_and_tab_gives_spaces() {
     let mut d = Desk::new("group(() => {");
     d.settle_or_error();
@@ -209,6 +233,18 @@ fn an_export_ends_with_a_checked_file() {
     d.harness.get_by_label("Close").click();
     d.harness.run_steps(3);
     assert!(d.harness.query_by_label("The film is ready").is_none());
+}
+
+#[test]
+fn a_long_film_with_very_short_shots_opens() {
+    let mut d = Desk::sized(
+        "film({ duration: 150 });\nfor (let i = 0; i < 90; i++) solid({ at: i, for: 0.1, opacity: keys([i, 0], [i + 0.05, 1], [i + 0.1, 0]) });\n",
+        760.0,
+        480.0,
+        60.0,
+    );
+    d.settle();
+    assert!(d.harness.state().film().is_some_and(|f| f.layers.len() == 90));
 }
 
 #[test]

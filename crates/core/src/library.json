@@ -302,6 +302,7 @@
     "curve": { "about": "A smooth line through every key, never past them. Best for time and camera moves", "snippet": "curve([0, 0], [1, 0.4], [2, 2])" },
     "ramp": { "about": "Speed before, on and after a hit. The hit keeps its own frame", "snippet": "time: ramp({ hit: 2, frame: 1.3, speeds: [1.2, 0.2, 0.7] })" },
     "beats": { "about": "The beat clock of a song", "snippet": "const beat = beats({ bpm: 120, offset: 0.08 });" },
+    "inputs": { "about": "What a person can fill in, when the film is a template", "snippet": "const { title } = inputs({ title: { type: 'text', default: 'Hello', about: 'The big words' } });" },
     "marker": { "about": "A named moment on the timeline", "snippet": "marker(2, 'The drop');" },
     "audio": { "about": "Music, a voice or an effect, from a sound file or a video", "snippet": "const song = audio('song.wav', { at: 0, gain: 0 });" },
     "voice": { "about": "A voice, and music that dips under it", "snippet": "audio('voice.wav', { name: 'Voice', at: 1, effects: [highpass(90), compress()] });\naudio('song.wav', { name: 'Music', duck: 'Voice' });" },

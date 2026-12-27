@@ -1,8 +1,8 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use eframe::egui;
-use native_editor::{App, tools};
-use native_editor_core::{Film, LIB, Loaded};
+use native_editor::{App, bootstrap, mcp, packs, self_update, tools};
+use native_editor_core::{Film, LIB, Loaded, Setting, Shelf};
 use native_editor_render::{Compositor, Gpu, export, media, sound};
 use serde_json::json;
 use std::{
@@ -46,10 +46,16 @@ enum Verb {
         #[arg(long, default_value_t = 0.0)]
         at: f64,
     },
-    /// Write a first film that runs without any footage
+    /// Write a first film, or start from a template of a pack
     Init {
         #[arg(default_value = "film.js")]
         file: PathBuf,
+        /// A template: `reel`, or `pack/template`. See them with --list
+        #[arg(long, short)]
+        template: Option<String>,
+        /// List the templates that this folder can use
+        #[arg(long)]
+        list: bool,
         /// Replace a film that is already there
         #[arg(long)]
         force: bool,
@@ -58,6 +64,9 @@ enum Verb {
     Check {
         #[arg(default_value = "film.js")]
         file: PathBuf,
+        /// Fill in an input of a template: --set title="Summer"
+        #[arg(long = "set", value_name = "NAME=VALUE", value_parser = pair)]
+        set: Vec<(String, String)>,
     },
     /// Save single frames as PNG
     Frame {
@@ -69,14 +78,23 @@ enum Verb {
         /// The file to write. With more than one frame, the second goes into the name
         #[arg(short, long, default_value = "frame.png")]
         out: PathBuf,
+        /// Fill in an input of a template: --set title="Summer"
+        #[arg(long = "set", value_name = "NAME=VALUE", value_parser = pair)]
+        set: Vec<(String, String)>,
     },
     /// Export the film as MP4, with sound, and check the result
     Render {
         #[arg(default_value = "film.js")]
         file: PathBuf,
-        /// exports/<name>.mp4 beside the film by default
+        /// exports/<name>.mp4 beside the film by default. With --data, {name} takes a value of the row
         #[arg(short, long)]
         out: Option<PathBuf>,
+        /// Fill in an input of a template: --set title="Summer"
+        #[arg(long = "set", value_name = "NAME=VALUE", value_parser = pair)]
+        set: Vec<(String, String)>,
+        /// Make one film for each row of a JSON list: [{ "title": "One" }, { "title": "Two" }]
+        #[arg(long, value_name = "FILE")]
+        data: Option<PathBuf>,
     },
     /// Save the sound of the film as WAV, with every sound in its own file if you ask
     Sound {
@@ -100,6 +118,9 @@ enum Verb {
         /// Show one entry, for example grade
         name: Option<String>,
     },
+    /// Make, check, link and share packs of parts, effects, looks and templates
+    #[command(subcommand)]
+    Pack(PackVerb),
     /// Slow a clip down with new frames between the real ones (macOS)
     Slow {
         input: PathBuf,
@@ -123,8 +144,99 @@ enum Verb {
     },
     /// Check that this computer has what the editor needs
     Doctor,
+    /// Teach the AI tools on this computer to use the editor: installs its skills and its MCP server
+    Bootstrap {
+        /// Replace a skill with the same name
+        #[arg(long)]
+        force: bool,
+        /// Show what would run
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Let an agent check and look at films over MCP
+    #[command(subcommand)]
+    Mcp(McpVerb),
+    /// Print completions for a shell
+    Completions { shell: clap_complete::Shell },
+    /// Replace this program with the latest release
+    Update,
     /// Print the version
     Version,
+}
+
+#[derive(Subcommand)]
+enum PackVerb {
+    /// Write a new pack that works, for you to change
+    New {
+        folder: PathBuf,
+        /// The name that films import. The name of the folder by default
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Draw everything in a pack, tall and wide, and say what does not work
+    Check {
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+        /// Also save a picture of every part, effect, look and template here
+        #[arg(long)]
+        pictures: Option<PathBuf>,
+    },
+    /// Use a pack from its own folder. A change in the pack shows in the film at once
+    Link {
+        folder: PathBuf,
+        /// The folder of the film
+        #[arg(long, default_value = ".")]
+        film: PathBuf,
+    },
+    /// Copy a pack into the film: a folder, owner/repo, owner/repo/folder@tag, or a Git address
+    Add {
+        source: String,
+        #[arg(long, default_value = ".")]
+        film: PathBuf,
+        /// Put it on the shelf, for every film on this computer
+        #[arg(long)]
+        shelf: bool,
+        /// Replace the copy that is there
+        #[arg(long)]
+        force: bool,
+    },
+    /// List the packs that a film can use, and where they live
+    List {
+        #[arg(long, default_value = ".")]
+        film: PathBuf,
+    },
+    /// Take a pack out of a film
+    Remove {
+        name: String,
+        #[arg(long, default_value = ".")]
+        film: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum McpVerb {
+    /// Serve on standard input and output
+    Serve {
+        /// Only films inside this folder
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
+    /// Print the tools as JSON
+    Tools,
+}
+
+fn pair(text: &str) -> Result<(String, String), String> {
+    text.split_once('=').map(|(k, v)| (k.trim().to_string(), v.to_string())).filter(|(k, _)| !k.is_empty()).ok_or_else(|| "write it as name=value".into())
+}
+
+type Inputs = serde_json::Map<String, serde_json::Value>;
+
+fn inputs(set: Vec<(String, String)>) -> Inputs {
+    set.into_iter().map(|(k, v)| (k, v.into())).collect()
+}
+
+fn setting(inputs: Inputs) -> Setting {
+    Setting { ears: std::rc::Rc::new(sound::Listener), inputs }
 }
 
 fn main() -> ExitCode {
@@ -147,14 +259,26 @@ fn run(cli: Cli) -> Result<ExitCode> {
     let verb = cli.verb.unwrap_or(Verb::Open { file: cli.file.unwrap_or_else(|| "film.js".into()), at: 0.0 });
     match verb {
         Verb::Open { file, at } => open(&file, at)?,
-        Verb::Init { file, force } => {
+        Verb::Init { list: true, file, .. } => {
+            let shelf = Shelf::open(&root(&file));
+            let all: Vec<_> =
+                shelf.packs.iter().flat_map(|p| p.manifest.templates.iter().map(|(n, t)| (format!("{}/{n}", p.manifest.name), t.about.clone()))).collect();
+            if as_json {
+                print(json!({ "templates": all.iter().map(|(n, a)| json!({ "name": n, "about": a })).collect::<Vec<_>>() }))?;
+            } else {
+                all.iter().for_each(|(n, a)| println!("{n:<20} {a}"));
+                eprintln!("Start from one with: native-editor init --template {}", all.first().map_or("basics/reel", |t| &t.0));
+            }
+        }
+        Verb::Init { file, force, template, .. } => {
             if file.exists() && !force {
                 bail!("{} is already there. Use --force to replace it", file.display());
             }
+            let text = template.map_or(Ok(TEMPLATE.to_string()), |t| from_template(&root(&file), &t))?;
             if let Some(folder) = file.parent().filter(|p| !p.as_os_str().is_empty()) {
                 std::fs::create_dir_all(folder)?;
             }
-            std::fs::write(&file, TEMPLATE)?;
+            std::fs::write(&file, text)?;
             if as_json {
                 print(json!({ "file": file }))?;
             } else {
@@ -162,9 +286,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 eprintln!("Open it with: native-editor {}", file.display());
             }
         }
-        Verb::Check { file } => return check(&file, as_json),
-        Verb::Frame { file, at, out } => {
-            let (film, mut renderer) = ready(&file)?;
+        Verb::Check { file, set } => return check(&file, inputs(set), as_json),
+        Verb::Frame { file, at, out, set } => {
+            let (film, mut renderer) = ready(&file, inputs(set))?;
             let mut made = vec![];
             for second in &at {
                 let target = if at.len() == 1 {
@@ -183,35 +307,91 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 print(json!({ "frames": made }))?;
             }
         }
-        Verb::Render { file, out } => {
-            let (film, mut renderer) = ready(&file)?;
-            let out = out.unwrap_or_else(|| root(&file).join("exports").join(file.with_extension("mp4").file_name().unwrap_or_default()));
-            let mut last = -1;
-            let report = export::export(&mut renderer, &film, &root(&file), &out, |part| {
-                let now = (part * 10.0) as i32;
-                if now > last && !as_json {
-                    last = now;
-                    eprintln!("{}%", now * 10);
+        Verb::Render { file, out, set, data } => {
+            let given = inputs(set);
+            let rows: Vec<Inputs> = match &data {
+                None => vec![given.clone()],
+                Some(d) => {
+                    let text = std::fs::read_to_string(d).with_context(|| format!("Cannot read {}", d.display()))?;
+                    let list: Vec<Inputs> =
+                        serde_json::from_str(&text).with_context(|| format!("{} must be a list of rows: [{{ \"title\": \"One\" }}]", d.display()))?;
+                    list.into_iter().map(|row| given.clone().into_iter().chain(row).collect()).collect()
                 }
-                true
-            })?
-            .context("The export stopped")?;
-            for w in report.warnings.iter().cloned().chain(report.problems.iter().map(ToString::to_string)) {
-                eprintln!("{w}");
+            };
+            let mut reports = vec![];
+            let mut good = true;
+            for (n, row) in rows.iter().enumerate() {
+                let out = target(&file, out.as_deref(), row, n, data.is_some())?;
+                let (film, mut renderer) = ready(&file, row.clone())?;
+                let mut last = -1;
+                let report = export::export(&mut renderer, &film, &root(&file), &out, |part| {
+                    let now = (part * 10.0) as i32;
+                    if now > last && !as_json && rows.len() == 1 {
+                        last = now;
+                        eprintln!("{}%", now * 10);
+                    }
+                    true
+                })?
+                .context("The export stopped")?;
+                for w in report.warnings.iter().cloned().chain(report.problems.iter().map(ToString::to_string)) {
+                    eprintln!("{w}");
+                }
+                good &= report.warnings.is_empty() && report.problems.is_empty();
+                if !as_json {
+                    let sound = report.loudness.zip(report.peak).map_or("no sound".into(), |(l, p)| format!("{l:.1} LUFS, peak {p:.1} dB"));
+                    eprintln!("{} frames at {} in one second, {sound}, made in {:.1} s", report.frames, report.fps, report.took);
+                    println!("{}", report.file.display());
+                }
+                reports.push(serde_json::to_value(&report)?);
             }
             if as_json {
-                print(serde_json::to_value(&report)?)?;
-            } else {
-                let sound = report.loudness.zip(report.peak).map_or("no sound".into(), |(l, p)| format!("{l:.1} LUFS, peak {p:.1} dB"));
-                eprintln!("{} frames at {} in one second, {sound}, made in {:.1} s", report.frames, report.fps, report.took);
-                println!("{}", report.file.display());
+                print(if data.is_some() { json!({ "films": reports }) } else { reports.remove(0) })?;
             }
-            if !report.warnings.is_empty() || !report.problems.is_empty() {
+            if !good {
                 return Ok(ExitCode::FAILURE);
             }
         }
+        Verb::Pack(verb) => return pack(verb, as_json),
+        Verb::Bootstrap { force, dry_run } => {
+            let report = bootstrap::bootstrap(force, dry_run)?;
+            if as_json {
+                print(serde_json::to_value(&report)?)?;
+            } else {
+                report.steps.iter().for_each(|s| {
+                    println!(
+                        "{} {}{}",
+                        if s.ok { "ok  " } else { "FAIL" },
+                        s.command,
+                        if s.detail.is_empty() { String::new() } else { format!("  ({})", s.detail) }
+                    )
+                });
+                if !report.anycontext {
+                    println!("anycontext is not installed. The skills are in:");
+                    report.skills.iter().for_each(|s| println!("  {}", s.source));
+                    println!("Add this MCP server to your AI tool:\n{}", serde_json::to_string_pretty(&report.mcp_server)?);
+                }
+            }
+            if report.steps.iter().any(|s| !s.ok) {
+                return Ok(ExitCode::FAILURE);
+            }
+        }
+        Verb::Mcp(McpVerb::Tools) => print(mcp::tools())?,
+        Verb::Mcp(McpVerb::Serve { root }) => mcp::serve(&root)?,
+        Verb::Completions { shell } => clap_complete::generate(shell, &mut <Cli as clap::CommandFactory>::command(), "native-editor", &mut std::io::stdout()),
+        Verb::Update => {
+            let current = env!("CARGO_PKG_VERSION");
+            let (to, updated) = match self_update::self_update("urmzd/native-editor", current, "native-editor")? {
+                self_update::UpdateResult::AlreadyUpToDate => (current.to_string(), false),
+                self_update::UpdateResult::Updated { to, .. } => (to, true),
+            };
+            if as_json {
+                print(json!({ "from": current, "to": to, "updated": updated }))?;
+            } else {
+                println!("{}", if updated { format!("Updated from {current} to {to}") } else { format!("{current} is the latest version") });
+            }
+        }
         Verb::Sound { file, out, tracks } => {
-            let film = native_editor_core::load(&file, std::rc::Rc::new(sound::Listener))?.film;
+            let film = native_editor_core::load(&file, setting(Inputs::new()))?.film;
             let mix = sound::mix(&film, &root(&file))?.context("The film has no sound")?;
             sound::write_wav(&out, &mix.samples)?;
             let (loudness, peak) = sound::measure(&out, false)?;
@@ -282,16 +462,129 @@ fn root(file: &Path) -> PathBuf {
     file.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf()
 }
 
-fn ready(file: &Path) -> Result<(Film, Compositor)> {
-    let Loaded { film, .. } = native_editor_core::load(file, std::rc::Rc::new(sound::Listener))?;
+/// The film that a template starts from.
+fn from_template(root: &Path, name: &str) -> Result<String> {
+    let shelf = Shelf::open(root);
+    let (pack, template) = name.split_once('/').map_or((None, name), |(p, t)| (Some(p), t));
+    let found: Vec<_> =
+        shelf.packs.iter().filter(|p| pack.is_none_or(|n| n == p.manifest.name)).filter_map(|p| p.manifest.templates.get(template).map(|t| (p, t))).collect();
+    match found[..] {
+        [(p, t)] => p.read(&t.file).map(|t| t.into_owned()).map_err(|e| anyhow::anyhow!(e)),
+        [] => bail!("There is no template '{name}'. See them with: native-editor init --list"),
+        _ => bail!("More than one pack has a template '{template}'. Name the pack: {}/{template}", found[0].0.manifest.name),
+    }
+}
+
+/// Where a film goes. `{title}` in the name takes the value of that input.
+fn target(file: &Path, out: Option<&Path>, row: &Inputs, n: usize, many: bool) -> Result<PathBuf> {
+    let Some(out) = out else {
+        let name = file.file_stem().unwrap_or_default().to_string_lossy();
+        return Ok(root(file).join("exports").join(if many { format!("{name}-{}.mp4", n + 1) } else { format!("{name}.mp4") }));
+    };
+    let mut name = out.to_string_lossy().into_owned();
+    for (k, v) in row {
+        let text = v.as_str().map_or_else(|| v.to_string(), ToString::to_string);
+        // A value can hold anything, so only its letters and digits go into a file name.
+        let safe: String = text.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+        name = name.replace(&format!("{{{k}}}"), safe.trim_matches('-'));
+    }
+    let name = name.replace("{n}", &(n + 1).to_string());
+    if many && name == out.to_string_lossy() {
+        bail!("Every row would write {name}. Put an input in the name, for example -o \"out/{{n}}.mp4\"");
+    }
+    Ok(name.into())
+}
+
+fn pack(verb: PackVerb, as_json: bool) -> Result<ExitCode> {
+    let show = |v: serde_json::Value, text: String| -> Result<()> {
+        if as_json {
+            println!("{}", serde_json::to_string_pretty(&v)?)
+        } else {
+            println!("{text}")
+        }
+        Ok(())
+    };
+    match verb {
+        PackVerb::New { folder, name } => {
+            let p = packs::create(&folder, name)?;
+            show(json!({ "name": p.manifest.name, "folder": folder }), format!("{}", folder.display()))?;
+            if !as_json {
+                eprintln!("Try it in a film: native-editor pack link {}\nCheck it: native-editor pack check {}", folder.display(), folder.display());
+            }
+        }
+        PackVerb::Check { folder, pictures } => {
+            let r = packs::check(&folder, pictures.as_deref())?;
+            if as_json {
+                let mut v = serde_json::to_value(&r)?;
+                v["ok"] = r.ok().into();
+                println!("{}", serde_json::to_string_pretty(&v)?);
+            } else {
+                println!("{} {}", r.name, r.version);
+                for i in &r.items {
+                    println!(
+                        "{} {:<9} {}{}",
+                        if i.problems.is_empty() { "ok  " } else { "FAIL" },
+                        i.kind,
+                        i.name,
+                        i.problems.iter().map(|p| format!("\n       {p}")).collect::<String>()
+                    );
+                }
+                r.warnings.iter().for_each(|w| println!("note {w}"));
+            }
+            return Ok(if r.ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+        }
+        PackVerb::Link { folder, film } => {
+            let p = packs::link(&film, &folder)?;
+            show(
+                json!({ "name": p.manifest.name, "folder": folder }),
+                format!("import {{ {} }} from '{}';", p.exports().iter().map(|e| e.0).collect::<Vec<_>>().join(", "), p.manifest.name),
+            )?;
+        }
+        PackVerb::Add { source, film, shelf, force } => {
+            let (p, folder) = packs::add(&film, &source, shelf, force)?;
+            show(
+                json!({ "name": p.manifest.name, "version": p.manifest.version, "license": p.manifest.license, "folder": folder }),
+                format!("import {{ {} }} from '{}';", p.exports().iter().map(|e| e.0).collect::<Vec<_>>().join(", "), p.manifest.name),
+            )?;
+            if !as_json {
+                eprintln!("{} {} by {}, license {}, in {}", p.manifest.name, p.manifest.version, p.manifest.author, p.manifest.license, folder.display());
+            }
+        }
+        PackVerb::List { film } => {
+            let (list, broken) = packs::list(&film)?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&json!({ "packs": list, "broken": broken }))?);
+            } else {
+                for p in list {
+                    println!("{} {}  ({})  {}", p.name, p.version, p.lives, p.about);
+                    for (kind, names) in [("parts", p.parts), ("effects", p.effects), ("looks", p.looks), ("templates", p.templates)] {
+                        if !names.is_empty() {
+                            println!("  {kind:<10} {}", names.join(", "));
+                        }
+                    }
+                }
+            }
+            broken.iter().for_each(|b| eprintln!("{b}"));
+            return Ok(if broken.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+        }
+        PackVerb::Remove { name, film } => {
+            packs::remove(&film, &name)?;
+            show(json!({ "removed": name }), format!("Removed {name}"))?;
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn ready(file: &Path, inputs: Inputs) -> Result<(Film, Compositor)> {
+    let Loaded { film, .. } = native_editor_core::load(file, setting(inputs))?;
     let mut renderer = Compositor::new(Gpu::headless()?);
     renderer.set_root(&root(file));
     Ok((film, renderer))
 }
 
-fn check(file: &Path, as_json: bool) -> Result<ExitCode> {
+fn check(file: &Path, inputs: Inputs, as_json: bool) -> Result<ExitCode> {
     use native_editor_core::{Kind, Mask};
-    let Loaded { film, files } = match native_editor_core::load(file, std::rc::Rc::new(sound::Listener)) {
+    let Loaded { film, files } = match native_editor_core::load(file, setting(inputs)) {
         Ok(l) => l,
         Err(e) if as_json => {
             println!("{}", serde_json::to_string_pretty(&json!({ "ok": false, "error": { "message": e.message, "file": e.file, "line": e.line } }))?);
@@ -336,7 +629,7 @@ fn check(file: &Path, as_json: bool) -> Result<ExitCode> {
     let sounds: Vec<_> = film.audio.iter().map(|a| json!({ "name": a.name, "file": a.source, "at": a.at, "to": a.to, "line": a.line, "on": a.on, "under": a.duck.as_ref().map(|d| &d.under), "effects": a.effects.iter().map(|e| &e.kind).collect::<Vec<_>>() })).collect();
     let layers: Vec<_> = film.walk().iter().map(|(depth, l)| json!({ "name": l.name, "kind": l.kind.name(), "at": l.at, "to": l.to, "line": l.line, "depth": depth, "on": l.on, "effects": l.effects.iter().map(|e| &e.kind).collect::<Vec<_>>() })).collect();
     if as_json {
-        let out = json!({ "ok": problems.is_empty(), "size": film.size, "fps": film.fps, "duration": film.duration, "frames": film.frames(), "layers": layers, "markers": film.markers, "sounds": sounds, "files": files, "problems": problems });
+        let out = json!({ "ok": problems.is_empty(), "size": film.size, "fps": film.fps, "duration": film.duration, "frames": film.frames(), "layers": layers, "markers": film.markers, "inputs": film.inputs, "sounds": sounds, "files": files, "problems": problems });
         println!("{}", serde_json::to_string_pretty(&out)?);
     } else {
         println!("{}x{}, {} frames in one second, {} s, {} layers", film.size[0], film.size[1], film.fps, film.duration, layers.len());
@@ -377,23 +670,27 @@ fn library(name: Option<&str>, as_json: bool) -> Result<()> {
         group("Sound effects", LIB.sound_effects.iter().map(|(n, e)| (n, e.about.as_str())).collect());
         group("Looks", LIB.looks.iter().map(|(n, l)| (n, l.about.as_str())).collect());
         group("Time, sound and more", LIB.tools.iter().map(|(n, t)| (n, t.about.as_str())).collect());
+        for p in Shelf::open(Path::new(".")).packs {
+            let m = &p.manifest;
+            let looks = m.looks.iter().map(|(n, l)| (n, l.about.as_str()));
+            group(&format!("Pack: {}", m.name), m.parts.iter().chain(m.effects.iter()).map(|(n, i)| (n, i.about.as_str())).chain(looks).collect());
+        }
         println!("Show one with its options: native-editor library grade");
         return Ok(());
     };
-    let (about, snippet) = LIB
-        .layers
-        .get(name)
-        .or_else(|| LIB.effects.get(name))
-        .or_else(|| LIB.sound_effects.get(name))
-        .map(|e| (&e.about, &e.snippet))
-        .or_else(|| LIB.tools.get(name).map(|t| (&t.about, &t.snippet)))
-        .or((name == "film").then_some((&LIB.film.about, &LIB.film.snippet)))
-        .with_context(|| format!("There is no '{name}' in the library. List it with: native-editor library"))?;
-    let options = LIB.options(name).unwrap_or_default();
+    let shelf = Shelf::open(Path::new("."));
+    let found = shelf.find(name).with_context(|| {
+        format!("There is no '{name}' in the library or in the packs here. List them with: native-editor library, and: native-editor pack list")
+    })?;
+    let (about, options, pack) = (found.about, found.options, found.pack);
+    let snippet = shelf.snippet(name).unwrap_or_default();
     if as_json {
         let options: serde_json::Map<_, _> = options.iter().map(|(n, o)| Ok((n.to_string(), serde_json::to_value(o)?))).collect::<Result<_>>()?;
-        println!("{}", serde_json::to_string_pretty(&json!({ "name": name, "about": about, "snippet": snippet, "options": options }))?);
+        println!("{}", serde_json::to_string_pretty(&json!({ "name": name, "pack": pack, "about": about, "snippet": snippet, "options": options }))?);
         return Ok(());
+    }
+    if let Some(p) = pack {
+        println!("import {{ {name} }} from '{p}';\n");
     }
     println!("{about}\n\n  {}\n", snippet.replace('\n', "\n  "));
     for (n, o) in options {

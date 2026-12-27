@@ -126,6 +126,12 @@ fn a_hit_rises_and_dies_away() {
 }
 
 #[test]
+fn a_sum_can_pass_a_limit_by_a_hair() {
+    assert_eq!(only("solid({ opacity: 0.1 + 0.2 + 0.7 + 1e-9 });").opacity.number(0), 1.0);
+    assert_eq!(only("adjustment(grade({ warmth: 1.00000001 }));").effects[0].param("warmth").unwrap().number(0), 1.0);
+}
+
+#[test]
 fn beats_give_seconds_and_a_grid() {
     let f = film("const beat = beats({ bpm: 120, offset: 0.08 }); film({ duration: 8 }); solid({ at: beat(2), to: beat(4) }); marker(beat.near(3), 'Near');");
     near(f.layers[0].at as f32, 1.08);
@@ -141,6 +147,15 @@ fn a_slide_moves_the_layer_and_smears_it() {
     let smear = l.effects[0].param("distance").unwrap();
     assert!(smear.number(1) > 40.0);
     near(smear.number(25), 0.0);
+}
+
+#[test]
+fn a_layer_from_a_helper_points_at_the_line_that_called_it() {
+    let f = film("const card = (name) => {\n  solid({ name });\n};\ncard('a');\ncard('b');\n[1, 2].forEach((n) => {\n  text(`t${n}`);\n});\ngradient();");
+    assert_eq!(
+        f.layers.iter().map(|l| (l.name.as_str(), l.line)).collect::<Vec<_>>(),
+        [("a", Some(4)), ("b", Some(5)), ("t1", Some(7)), ("t2", Some(7)), ("Gradient", Some(9))]
+    );
 }
 
 #[test]
@@ -177,6 +192,7 @@ fn errors_name_the_line_and_the_fix() {
         ("const a = 1;\nnothing();", 2, "nothing is not defined"),
         ("const a = 1;\nsolid({;", 2, ""),
         ("solid({ to: 2 });\nsolid({ to: 2, rotation: t => t.x.y });", 2, "solid rotation"),
+        ("adjustment(grade({ warmth: 1.001 }));", 1, "must be 1 or less"),
         ("adjustment(grade({ warmth: 3 }));", 1, "must be 1 or less"),
         ("solid({ at: keys([0, 0], [1, 1]) });", 1, "must be a number"),
     ] {
@@ -239,7 +255,7 @@ impl Ears for Steady {
 fn every_code_sample_in_the_docs_runs() {
     let top = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut count = 0;
-    for page in ["README.md", "docs/language.md", "docs/clips.md", "docs/sound.md"] {
+    for page in ["README.md", "docs/language.md", "docs/clips.md", "docs/sound.md", "docs/packs.md"] {
         let text = std::fs::read_to_string(top.join(page)).unwrap();
         for block in text.split("```js\n").skip(1).map(|b| b.split("```").next().unwrap()) {
             // A sample that imports a file needs that file. The example film covers those.

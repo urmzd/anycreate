@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "PACK",
+  "version": "0.1.0",
+  "about": "What this pack is for, in one line",
+  "author": "Your name",
+  "license": "Apache-2.0",
+  "parts": {
+    "hello": {
+      "about": "A word in a frame",
+      "file": "parts/hello.js",
+      "main": "word",
+      "length": 3,
+      "snippet": "hello('Hello', { at: 0 });",
+      "options": {
+        "word": { "type": "text", "default": "Hello", "about": "The word" },
+        "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the word and the frame" }
+      }
+    }
+  },
+  "effects": {
+    "tilt": {
+      "about": "Leans the picture to one side",
+      "file": "effects/tilt.wgsl",
+      "main": "angle",
+      "snippet": "tilt(4)",
+      "options": { "angle": { "type": "number", "default": 4, "about": "How far it leans, in degrees" } }
+    }
+  },
+  "templates": {
+    "start": { "about": "A short film that uses the pack", "file": "templates/start.js" }
+  }
+}

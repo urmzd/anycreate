@@ -1,6 +1,6 @@
 //! Runs a film script and returns the film.
 
-use crate::{Film, Kind, Layer};
+use crate::{Film, Kind, Layer, packs};
 use rquickjs::{
     CatchResultExt, CaughtError, Context, Ctx, Function, Module, Runtime,
     loader::{ImportAttributes, Loader, Resolver},
@@ -8,6 +8,7 @@ use rquickjs::{
 };
 use std::{
     cell::{Cell, RefCell},
+    collections::{HashMap, HashSet},
     path::{Component, Path, PathBuf},
     rc::Rc,
     sync::Arc,
@@ -65,10 +66,22 @@ impl Ears for Deaf {
     }
 }
 
+/// What a script gets from outside: ears for its sounds, and values for its inputs.
+pub struct Setting {
+    pub ears: Rc<dyn Ears>,
+    pub inputs: serde_json::Map<String, serde_json::Value>,
+}
+
+impl<E: Ears + 'static> From<Rc<E>> for Setting {
+    fn from(ears: Rc<E>) -> Self {
+        Self { ears, inputs: Default::default() }
+    }
+}
+
 /// Reads a film script from disk and runs it.
-pub fn load(path: &Path, ears: Rc<dyn Ears>) -> Result<Loaded, ScriptError> {
+pub fn load(path: &Path, setting: impl Into<Setting>) -> Result<Loaded, ScriptError> {
     let source = std::fs::read_to_string(path).map_err(|e| ScriptError::plain(format!("Cannot read {}: {e}", path.display())))?;
-    run_with(&source, path, ears)
+    run_with(&source, path, setting)
 }
 
 /// Runs a script that does not listen to sounds.
@@ -77,7 +90,8 @@ pub fn run(source: &str, path: &Path) -> Result<Loaded, ScriptError> {
 }
 
 /// Runs a script that is still in memory. `path` tells where its files are.
-pub fn run_with(source: &str, path: &Path, ears: Rc<dyn Ears>) -> Result<Loaded, ScriptError> {
+pub fn run_with(source: &str, path: &Path, setting: impl Into<Setting>) -> Result<Loaded, ScriptError> {
+    let Setting { ears, inputs } = setting.into();
     let name = path.file_name().map_or("film.js".into(), |n| n.to_string_lossy().into_owned());
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
     let files = Rc::new(RefCell::new(vec![]));
@@ -117,6 +131,13 @@ pub fn run_with(source: &str, path: &Path, ears: Rc<dyn Ears>) -> Result<Loaded,
                 heard
             }
         };
+        let pack = {
+            let folder = folder.clone();
+            move |name: String| packs::find(&folder, &name).and_then(|p| p.for_script()).unwrap_or_else(|e| serde_json::json!({ "error": e }).to_string())
+        };
+        globals.set("__film", name.as_str()).catch(&ctx).map_err(fail)?;
+        globals.set("__pack", Function::new(ctx.clone(), pack)).catch(&ctx).map_err(fail)?;
+        globals.set("__inputs", serde_json::Value::Object(inputs).to_string()).catch(&ctx).map_err(fail)?;
         globals.set("__hear", Function::new(ctx.clone(), hear)).catch(&ctx).map_err(fail)?;
         globals.set("__library", crate::LIBRARY).catch(&ctx).map_err(fail)?;
         globals.set("__read", Function::new(ctx.clone(), read)).catch(&ctx).map_err(fail)?;
@@ -131,6 +152,7 @@ pub fn run_with(source: &str, path: &Path, ears: Rc<dyn Ears>) -> Result<Loaded,
     })?;
     let mut film: Film = serde_json::from_str(&json).map_err(|e| ScriptError::plain(format!("The script made data that the renderer cannot read: {e}")))?;
     forget_name(&mut film.layers, &name);
+    point_at_calls(&mut film);
     film.audio.iter_mut().for_each(|a| drop(a.file.take_if(|f| *f == name)));
     let files = files.borrow().clone();
     Ok(Loaded { film, files })
@@ -144,6 +166,35 @@ fn forget_name(layers: &mut [Layer], name: &str) {
             forget_name(layers, name);
         }
     }
+}
+
+/// A file, when it is not the film, and a line.
+type Spot = (Option<String>, Option<u32>);
+type See<'a> = dyn FnMut(&mut Option<u32>, &mut Option<String>, Option<u32>) + 'a;
+
+/// When many layers come from one line of a helper, each one points at the line that called the helper.
+fn point_at_calls(film: &mut Film) {
+    fn walk(layers: &mut [Layer], see: &mut See) {
+        for l in layers {
+            see(&mut l.line, &mut l.file, l.called);
+            if let Kind::Group { layers } = &mut l.kind {
+                walk(layers, see);
+            }
+        }
+    }
+    let mut calls: HashMap<Spot, HashSet<Option<u32>>> = HashMap::new();
+    let mut note = |line: &mut Option<u32>, file: &mut Option<String>, called: Option<u32>| {
+        calls.entry((file.clone(), *line)).or_default().insert(called);
+    };
+    walk(&mut film.layers, &mut note);
+    film.audio.iter_mut().for_each(|a| note(&mut a.line, &mut a.file, a.called));
+    let mut point = |line: &mut Option<u32>, file: &mut Option<String>, called: Option<u32>| {
+        if called.is_some() && calls.get(&(file.clone(), *line)).is_some_and(|c| c.len() > 1) {
+            (*line, *file) = (called, None);
+        }
+    };
+    walk(&mut film.layers, &mut point);
+    film.audio.iter_mut().for_each(|a| point(&mut a.line, &mut a.file, a.called));
 }
 
 fn explain(error: CaughtError, film: &str, spent: Duration) -> ScriptError {
@@ -194,8 +245,16 @@ struct Beside;
 
 impl Resolver for Beside {
     fn resolve<'js>(&mut self, _: &Ctx<'js>, base: &str, name: &str, _: Option<ImportAttributes<'js>>) -> rquickjs::Result<String> {
+        let fail = |why: &str| Err(rquickjs::Error::new_resolving_message(base, name, why));
+        // The module that lists the exports of a pack names its files in full.
+        if name.starts_with("pack:") {
+            return if base.starts_with("pack:") { Ok(name.into()) } else { fail("Import a pack by its name, for example 'basics'") };
+        }
+        if packs::is_pack_name(name) {
+            return Ok(format!("pack:{name}"));
+        }
         if !name.starts_with('.') {
-            return Err(rquickjs::Error::new_resolving_message(base, name, "Start the name with ./ to import a file of the film"));
+            return fail("Start the name with ./ to import a file of the film, or use the name of a pack");
         }
         let mut path = PathBuf::new();
         for part in Path::new(base).parent().unwrap_or(Path::new("")).join(name).components() {
@@ -207,7 +266,12 @@ impl Resolver for Beside {
                 other => path.push(other),
             }
         }
-        Ok(path.to_string_lossy().into_owned())
+        let path = path.to_string_lossy().into_owned();
+        // A file of a pack can only import files of the same pack.
+        match base.strip_prefix("pack:").and_then(|b| b.split('/').next()) {
+            Some(pack) if !path.starts_with(&format!("pack:{pack}/")) => fail("A pack can only import its own files"),
+            _ => Ok(path),
+        }
     }
 }
 
@@ -216,11 +280,30 @@ struct Files {
     files: Rc<RefCell<Vec<PathBuf>>>,
 }
 
+impl Files {
+    fn source(&mut self, name: &str) -> Result<String, String> {
+        let Some(rest) = name.strip_prefix("pack:") else {
+            let path = self.folder.join(name);
+            let source = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            self.files.borrow_mut().push(path);
+            return Ok(source);
+        };
+        let (pack, file) = rest.split_once('/').map_or((rest, None), |(p, f)| (p, Some(f)));
+        let pack = packs::find(&self.folder, pack)?;
+        // A change in a pack changes the film too.
+        if let Some(folder) = pack.folder() {
+            self.files.borrow_mut().push(folder.join(file.unwrap_or("pack.json")));
+        }
+        match file {
+            Some(file) => pack.read(file).map(|t| t.into_owned()),
+            None => Ok(pack.module()),
+        }
+    }
+}
+
 impl Loader for Files {
     fn load<'js>(&mut self, ctx: &Ctx<'js>, name: &str, _: Option<ImportAttributes<'js>>) -> rquickjs::Result<Module<'js, Declared>> {
-        let path = self.folder.join(name);
-        let source = std::fs::read_to_string(&path).map_err(|e| rquickjs::Error::new_loading_message(name, e.to_string()))?;
-        self.files.borrow_mut().push(path);
+        let source = self.source(name).map_err(|e| rquickjs::Error::new_loading_message(name, e))?;
         Module::declare(ctx.clone(), name, source)
     }
 }

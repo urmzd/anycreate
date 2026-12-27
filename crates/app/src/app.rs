@@ -14,7 +14,7 @@ use eframe::egui::{
     text::{CCursor, CCursorRange},
     vec2,
 };
-use native_editor_core::{Film, LIB, ScriptError};
+use native_editor_core::{Film, LIB, ScriptError, Shelf};
 use native_editor_render::{Problem, export::Report};
 use std::{
     path::{Path, PathBuf},
@@ -46,6 +46,8 @@ pub struct App {
     engine: Engine,
     film: Option<Arc<Film>>,
     files: Vec<PathBuf>,
+    /// The library, and the packs that this film can import.
+    shelf: Shelf,
     error: Option<ScriptError>,
     problems: Vec<Problem>,
     sound_error: Option<String>,
@@ -94,6 +96,7 @@ impl App {
             engine,
             film: None,
             files: vec![],
+            shelf: Shelf::open(&folder(path)),
             error: None,
             problems: vec![],
             sound_error: None,
@@ -212,7 +215,7 @@ impl App {
     /// Puts a snippet after the statement that holds the cursor.
     fn insert(&mut self, snippet: &str) {
         let at = byte(&self.text, self.cursor);
-        let end = code::statement_end(&self.text, at);
+        let end = code::statement_end(&self.shelf, &self.text, at);
         let mut piece = snippet.to_string();
         if end > 0 && !self.text[..end].ends_with('\n') {
             piece.insert(0, '\n');
@@ -294,6 +297,9 @@ impl App {
                     }
                     Err(_) => {} // the file is between two saves of another program
                 }
+            } else if path.components().any(|c| c.as_os_str() == native_editor_core::packs::FOLDER) {
+                self.shelf = Shelf::open(&folder(&self.path));
+                again = true;
             } else if self.files.iter().any(|f| same(&path, f)) {
                 again = true;
             } else if self.film.as_ref().is_some_and(|f| uses(f, &path, &folder(&self.path))) {
@@ -377,7 +383,7 @@ impl App {
         if button.clicked() {
             self.search.clear();
         }
-        let mut chosen: Option<String> = None;
+        let mut chosen: Option<Pick> = None;
         Popup::menu(&button).close_behavior(PopupCloseBehavior::CloseOnClickOutside).width(480.0).show(|ui| {
             let find = ui.add(
                 TextEdit::singleline(&mut self.search).hint_text("Find a layer or an effect").desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)),
@@ -391,7 +397,7 @@ impl App {
             let mut first = None;
             ScrollArea::vertical().max_height(420.0).auto_shrink([false, true]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                for (title, items) in menu() {
+                for (title, items) in menu(&self.shelf) {
                     let found: Vec<_> =
                         items.iter().filter(|i| word.is_empty() || i.name.to_lowercase().contains(&word) || i.about.to_lowercase().contains(&word)).collect();
                     if found.is_empty() {
@@ -401,9 +407,9 @@ impl App {
                     ui.label(RichText::new(title).size(12.5).color(theme::QUIET));
                     ui.add_space(2.0);
                     for item in found {
-                        first.get_or_insert_with(|| item.code.clone());
+                        first.get_or_insert_with(|| item.pick());
                         if menu_row(ui, item) {
-                            chosen = Some(item.code.clone());
+                            chosen = Some(item.pick());
                         }
                     }
                 }
@@ -419,8 +425,13 @@ impl App {
                 ui.close();
             }
         });
-        if let Some(c) = chosen {
-            self.insert(&c);
+        if let Some((code, pack)) = chosen {
+            self.insert(&code);
+            if let Some((pack, name)) = pack {
+                let (before, long) = (self.text.chars().count(), self.go);
+                self.text = code::with_import(&self.text, &pack, &name);
+                self.go = long.map(|g| g + self.text.chars().count() - before);
+            }
         }
     }
 
@@ -455,7 +466,8 @@ impl App {
         let gutter = 18.0 + 8.2 * (lines.max(10).ilog10() + 1) as f32;
         ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             let behind = ui.painter().add(Shape::Noop);
-            let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, _: f32| ui.painter().layout_job(code::paint(text.as_str()));
+            let shelf = &self.shelf;
+            let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, _: f32| ui.painter().layout_job(code::paint(shelf, text.as_str()));
             let out = TextEdit::multiline(&mut self.text)
                 .id(id)
                 .code_editor()
@@ -539,19 +551,12 @@ impl App {
         }
         ui.spacing_mut().interact_size.y = 18.0; // labels only: the rows can sit close together
         let at = byte(&self.text, self.cursor);
-        let Some((call, option)) = code::call_at(&self.text, at) else {
+        let Some((call, option)) = code::call_at(&self.shelf, &self.text, at) else {
             ui.label(RichText::new("Put the cursor in a function to see its options.").color(theme::QUIET));
             return;
         };
-        let about = LIB
-            .layers
-            .get(call)
-            .map(|l| &l.about)
-            .or_else(|| LIB.effects.get(call).map(|e| &e.about))
-            .or_else(|| LIB.sound_effects.get(call).map(|e| &e.about))
-            .or_else(|| LIB.tools.get(call).map(|t| &t.about))
-            .or((call == "film").then_some(&LIB.film.about));
-        let options = LIB.options(call).unwrap_or_default();
+        let found = self.shelf.find(call);
+        let (about, options, pack) = found.map_or(("", vec![], None), |f| (f.about, f.options, f.pack));
         match option.and_then(|o| options.iter().find(|(n, _)| *n == o)) {
             Some((name, o)) => {
                 ui.horizontal_wrapped(|ui| {
@@ -562,7 +567,10 @@ impl App {
             None => {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(call).font(theme::mono(13.0)).color(theme::CALL));
-                    ui.label(RichText::new(about.map_or("", |a| a.as_str())).color(theme::MUTED));
+                    ui.label(RichText::new(about).color(theme::MUTED));
+                    if let Some(p) = pack {
+                        ui.label(RichText::new(format!("from {p}")).color(theme::QUIET));
+                    }
                 });
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(12.0, 3.0);
@@ -786,23 +794,38 @@ struct Item {
     name: String,
     about: String,
     code: String,
+    pack: Option<String>,
 }
 
-fn menu() -> Vec<(&'static str, Vec<Item>)> {
-    let item = |name: &str, about: &str, code: String| Item { name: name.into(), about: about.into(), code };
-    vec![
-        ("Layers", LIB.layers.iter().map(|(n, l)| item(n, &l.about, l.snippet.clone())).collect()),
-        ("Effects over everything below", LIB.effects.iter().map(|(n, e)| item(n, &e.about, format!("adjustment({});", e.snippet))).collect()),
-        ("Looks", LIB.looks.iter().map(|(n, l)| item(n, &l.about, format!("adjustment(look('{n}'));"))).collect()),
-        (
-            "Time and sound",
-            ["audio", "voice", "beats", "marker"]
-                .iter()
-                .filter_map(|n| LIB.tools.get(n).map(|t| item(n, &t.about, t.snippet.clone())))
-                .chain(LIB.tools.get("shader").map(|t| item("shader", &t.about, format!("adjustment({});", t.snippet))))
-                .collect(),
-        ),
-    ]
+/// The code to put in, and the pack and the name to import.
+type Pick = (String, Option<(String, String)>);
+
+impl Item {
+    fn pick(&self) -> Pick {
+        (self.code.clone(), self.pack.clone().map(|p| (p, self.name.clone())))
+    }
+}
+
+fn menu(shelf: &Shelf) -> Vec<(String, Vec<Item>)> {
+    let item = |name: &str, about: &str, code: String| Item { name: name.into(), about: about.into(), code, pack: None };
+    let over = |snippet: &str| format!("adjustment({snippet});");
+    let mut all = vec![("Layers".to_string(), LIB.layers.iter().map(|(n, l)| item(n, &l.about, l.snippet.clone())).collect::<Vec<_>>())];
+    let packs = |all: &mut Vec<(String, Vec<Item>)>| {
+        for p in &shelf.packs {
+            let m = &p.manifest;
+            let from = |i: Item| Item { pack: Some(m.name.clone()), ..i };
+            let parts = m.parts.iter().map(|(n, i)| item(n, &i.about, i.snippet.clone()));
+            let effects = m.effects.iter().map(|(n, i)| item(n, &i.about, over(&i.snippet)));
+            let looks = m.looks.iter().map(|(n, l)| item(n, &l.about, over(&format!("{n}()"))));
+            all.push((format!("Pack: {}", m.name), parts.chain(effects).chain(looks).map(from).collect()));
+        }
+    };
+    packs(&mut all);
+    all.push(("Effects over everything below".into(), LIB.effects.iter().map(|(n, e)| item(n, &e.about, over(&e.snippet))).collect()));
+    all.push(("Looks".into(), LIB.looks.iter().map(|(n, l)| item(n, &l.about, format!("adjustment(look('{n}'));"))).collect()));
+    let tools = ["audio", "voice", "beats", "marker"].iter().filter_map(|n| LIB.tools.get(n).map(|t| item(n, &t.about, t.snippet.clone())));
+    all.push(("Time and sound".into(), tools.chain(LIB.tools.get("shader").map(|t| item("shader", &t.about, over(&t.snippet)))).collect()));
+    all
 }
 
 /// Quiet sounds fill their row too. Only the shape matters in a timeline.
