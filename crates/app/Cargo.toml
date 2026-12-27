@@ -1,12 +1,15 @@
 [package]
 name = "anycreate"
-description = "A code-first film editor"
+description = "Edit video, motion graphics, images and sound with code, in a window that draws every change at once"
+keywords = ["video", "editor", "animation", "motion-graphics", "compositing"]
+categories = ["multimedia::video", "multimedia::audio", "multimedia::images", "command-line-utilities"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+readme = "README.md"
+exclude = ["tests"]
 
 [lib]
 name = "anycreate"

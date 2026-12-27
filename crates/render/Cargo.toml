@@ -1,12 +1,15 @@
 [package]
 name = "anycreate-render"
-description = "Draws a film on the GPU: layers, effects, clips, letters, sound and export"
+description = "The engine of anycreate: draws films on the GPU, mixes their sound and exports them"
+keywords = ["video", "compositing", "wgpu", "animation", "audio"]
+categories = ["multimedia::video", "multimedia::audio", "rendering::engine"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+readme = "README.md"
+exclude = ["tests"]
 
 [dependencies]
 anycreate-core.workspace = true

@@ -53,8 +53,8 @@ pub fn fill(kind: &Kind) -> Color32 {
 pub fn apply(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     for (name, bytes, family) in [
-        ("Instrument Sans", &include_bytes!("../../../assets/fonts/InstrumentSans.ttf")[..], FontFamily::Proportional),
-        ("IBM Plex Mono", &include_bytes!("../../../assets/fonts/IBMPlexMono-Regular.ttf")[..], FontFamily::Monospace),
+        ("Instrument Sans", &include_bytes!("../fonts/InstrumentSans.ttf")[..], FontFamily::Proportional),
+        ("IBM Plex Mono", &include_bytes!("../fonts/IBMPlexMono-Regular.ttf")[..], FontFamily::Monospace),
     ] {
         fonts.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
         fonts.families.entry(family).or_default().insert(0, name.into());

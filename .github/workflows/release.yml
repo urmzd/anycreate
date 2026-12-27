@@ -97,6 +97,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Trades a GitHub identity for a short-lived crates.io token.
+      id-token: write
     outputs:
       released: ${{ steps.sr.outputs.released }}
       tag: ${{ steps.sr.outputs.tag }}
@@ -128,8 +130,20 @@ jobs:
             chmod +x "release-assets/$target"
           done
 
+      # cargo builds each crate once more before it uploads.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Install sound headers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
+
+      - name: Authenticate with crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
       - name: Release
         id: sr
         uses: urmzd/sr@v9
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         with:
           github-token: ${{ steps.app-token.outputs.token }}

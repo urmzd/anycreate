@@ -82,7 +82,7 @@ pub struct Pack {
 }
 
 macro_rules! built_in {
-    ($pack:literal: $($file:literal),+ $(,)?) => { &[$(($file, include_str!(concat!("../../../packs/", $pack, "/", $file)))),+] };
+    ($pack:literal: $($file:literal),+ $(,)?) => { &[$(($file, include_str!(concat!("../packs/", $pack, "/", $file)))),+] };
 }
 
 /// The pack that is always there.

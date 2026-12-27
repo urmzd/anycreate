@@ -8,11 +8,10 @@ edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/urmzd/anycreate"
 authors = ["urmzd"]
-publish = false
 
 [workspace.dependencies]
-anycreate-core = { path = "crates/core" }
-anycreate-render = { path = "crates/render" }
+anycreate-core = { path = "crates/core", version = "0.1.0" }
+anycreate-render = { path = "crates/render", version = "0.1.0" }
 
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }

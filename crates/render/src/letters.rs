@@ -10,7 +10,7 @@ use std::{
     sync::Arc,
 };
 
-const FONT: &[u8] = include_bytes!("../../../assets/fonts/InstrumentSans.ttf");
+const FONT: &[u8] = include_bytes!("../fonts/InstrumentSans.ttf");
 
 pub struct Part {
     /// Place inside the block, in film pixels: x, y, width, height.

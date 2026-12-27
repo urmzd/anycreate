@@ -8,8 +8,8 @@ use std::{
     process::{Command, Stdio},
 };
 
-const FLOW: &str = include_str!("../../../helpers/flow.swift");
-const PEOPLE: &str = include_str!("../../../helpers/people.swift");
+const FLOW: &str = include_str!("../helpers/flow.swift");
+const PEOPLE: &str = include_str!("../helpers/people.swift");
 
 /// Which people a cut-out keeps.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]

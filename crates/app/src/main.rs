@@ -10,7 +10,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
-const TEMPLATE: &str = include_str!("../../../templates/film.js");
+const TEMPLATE: &str = include_str!("../templates/film.js");
 
 /// A code-first film editor. Write a film as a short script and see every change at once.
 #[derive(Parser)]

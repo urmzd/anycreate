@@ -37,11 +37,11 @@ pub fn create(folder: &Path, name: Option<String>) -> Result<Pack> {
         }
         Ok(())
     };
-    write("pack.json", include_str!("../../../templates/pack/pack.json"))?;
-    write("parts/hello.js", include_str!("../../../templates/pack/parts/hello.js"))?;
-    write("effects/tilt.wgsl", include_str!("../../../templates/pack/effects/tilt.wgsl"))?;
-    write("templates/start.js", include_str!("../../../templates/pack/templates/start.js"))?;
-    write("README.md", include_str!("../../../templates/pack/README.md"))?;
+    write("pack.json", include_str!("../templates/pack/pack.json"))?;
+    write("parts/hello.js", include_str!("../templates/pack/parts/hello.js"))?;
+    write("effects/tilt.wgsl", include_str!("../templates/pack/effects/tilt.wgsl"))?;
+    write("templates/start.js", include_str!("../templates/pack/templates/start.js"))?;
+    write("README.md", include_str!("../templates/pack/README.md"))?;
     Pack::open(folder).map_err(|e| anyhow::anyhow!(e))
 }
 
