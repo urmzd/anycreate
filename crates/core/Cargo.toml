@@ -1,12 +1,15 @@
 [package]
 name = "anycreate-core"
-description = "Runs a film script and turns it into plain data: layers, tracks, effects and markers"
+description = "The film language of anycreate: runs a script and turns it into plain data, with layers, tracks, effects and markers"
+keywords = ["video", "animation", "scripting", "javascript", "motion"]
+categories = ["multimedia::video", "multimedia::images"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-publish.workspace = true
+readme = "README.md"
+exclude = ["tests"]
 
 [dependencies]
 rquickjs.workspace = true

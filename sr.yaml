@@ -67,3 +67,7 @@ packages:
       - release-assets/anycreate-aarch64-unknown-linux-gnu
       - release-assets/anycreate-x86_64-apple-darwin
       - release-assets/anycreate-aarch64-apple-darwin
+    # Leaf crates first: this is the order of the workspace members.
+    publish:
+      type: cargo
+      workspace: true

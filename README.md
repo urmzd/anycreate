@@ -27,7 +27,7 @@
 You need Rust and ffmpeg.
 
 ```sh
-cargo install --path crates/app
+cargo install anycreate --locked
 anycreate init     # writes film.js, a first film that needs no footage
 anycreate          # opens film.js
 ```
