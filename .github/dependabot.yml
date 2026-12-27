@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      small:
+        update-types: [minor, patch]
+    ignore:
+      # The window and the renderer share one GPU device, so wgpu moves only together with eframe.
+      - dependency-name: wgpu
+        update-types: ["version-update:semver-major"]

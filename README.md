@@ -1,7 +1,7 @@
 <p align="center">
   <h1 align="center">native-editor</h1>
   <p align="center">
-    A code-first film editor in Rust. Write a film as a short script and see every change at once.
+    Edit video, motion graphics, images and sound with code. A native Rust engine draws every change at once.
   </p>
 </p>
 
