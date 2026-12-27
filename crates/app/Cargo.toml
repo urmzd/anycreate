@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 readme = "README.md"
-exclude = ["tests"]
+exclude = ["tests", "skills/*/evals"]
 
 [lib]
 name = "anycreate"

@@ -1,6 +1,6 @@
 ---
 name: anycreate
-description: Make and edit films, motion graphics, titles, captions and still frames with code, using anycreate. A film is a short JavaScript file that a native engine draws and exports with sound. Use when the user wants to cut clips, add titles, captions, effects, colour, slow motion, masks or music, sync a picture to a song, make a reel or a video from data, or change a film.js file. Do NOT use to build or share a pack of titles, effects or templates (use anycreate-packs), or to record a screen or a terminal (use anyshot).
+description: Make and edit films, motion graphics, titles, captions and still frames with code, using anycreate. A film is a short JavaScript file that a native engine draws and exports with sound. Use when the user wants to cut clips, add titles, captions, effects, colour, slow motion, masks or music, sync a picture to a song, make a reel or a video from data, or change a film.js file. Do NOT use to plan and cut a hype video, trailer or highlight reel from raw footage (use edit-montage), to build or share a pack of titles, effects or templates (use anycreate-packs), or to record a screen or a terminal (use anyshot).
 metadata:
   title: anycreate
   category: media

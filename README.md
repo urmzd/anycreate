@@ -76,7 +76,7 @@ anycreate pack add owner/repo
 | Sound effects | `lowpass` `highpass` `reverb` `echo` `compress` |
 | Looks | `mono` `soft` `vivid` `memory` `steel` `gold` |
 | Time and sound | `keys` `curve` `ramp` `beats` `marker` `audio` `slide` |
-| Pack `basics` | `titleCard` `lowerThird` `captions` `bigWords` `countUp` `progress` `endCard` `dream` `duotone` `halftone` `scanlines` `noir` `faded` `night` |
+| Pack `basics` | `titleCard` `lowerThird` `captions` `spokenLine` `bigWords` `countUp` `progress` `endCard` `dream` `duotone` `halftone` `scanlines` `noir` `faded` `night` |
 | Your own effect | `shader`, one WGSL function |
 
 ## In the window
@@ -113,7 +113,7 @@ Every command that prints data takes `--format json`.
 anycreate bootstrap
 ```
 
-This installs two skills through [anycontext](https://github.com/urmzd/anycontext): `anycreate` to make films, and `anycreate-packs` to build and share packs. It also registers the MCP server.
+This installs three skills through [anycontext](https://github.com/urmzd/anycontext): `anycreate` to make films, `anycreate-packs` to build and share packs, and `edit-montage` to take raw footage to a finished trailer or highlight reel. It also registers the MCP server.
 
 ## MCP Server
 

@@ -70,7 +70,7 @@ A pack uses the same option format as the library of the editor. That one choice
 | `templates` | Whole films to start from: `anycreate init --template my-titles/intro` |
 | `fonts` | Font files that the parts name |
 
-A part gets its options, `at`, `to`, `length`, and `film` with the size. Multiply lengths by `film.unit`, and the part works at any size.
+A part gets its options, `at`, `to`, `length`, and `film` with the size and `film.fps`. Multiply lengths by `film.unit`, and the part works at any size.
 
 ```js
 export default ({ title, at, film }) => {
@@ -108,4 +108,4 @@ A pack can still draw something slow or ugly. Look at it before you use it.
 
 ## For agents
 
-`anycreate bootstrap` teaches the AI tools on a computer to make films and packs. It installs two skills and an MCP server with three tools: `library`, `check_film` and `look`.
+`anycreate bootstrap` teaches the AI tools on a computer to make films and packs. It installs its skills and an MCP server with three tools: `library`, `check_film` and `look`.

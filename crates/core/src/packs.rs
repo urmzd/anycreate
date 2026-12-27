@@ -89,7 +89,7 @@ macro_rules! built_in {
 static BASICS: LazyLock<Pack> = LazyLock::new(|| {
     let files: &[(&str, &str)] = built_in!("basics":
         "pack.json",
-        "parts/title-card.js", "parts/lower-third.js", "parts/captions.js", "parts/big-words.js", "parts/count-up.js", "parts/progress.js", "parts/end-card.js",
+        "parts/title-card.js", "parts/lower-third.js", "parts/captions.js", "parts/spoken-line.js", "parts/big-words.js", "parts/count-up.js", "parts/progress.js", "parts/end-card.js",
         "effects/dream.wgsl", "effects/duotone.wgsl", "effects/halftone.wgsl", "effects/scanlines.wgsl",
         "templates/reel.js", "templates/talk.js",
     );

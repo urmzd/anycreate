@@ -40,7 +40,9 @@ Edit `packs/basics`. A new file also goes into the list in `crates/core/src/pack
 
 ## Change a skill
 
-The skills are in `crates/app/skills`. They are part of the program, so change them in the same pull request as the behaviour.
+The skills are in `crates/app/skills`. They are part of the program, so change them in the same pull request as the behaviour. A new file of a skill also goes into `SKILLS` in `crates/app/src/bootstrap.rs`.
+
+`edit-montage` holds the method and the tools for a film from raw footage. It draws through `film.js`. Do not give it a renderer of its own.
 
 ## Check a change
 
@@ -48,6 +50,7 @@ The skills are in `crates/app/skills`. They are part of the program, so change t
 |---|---|
 | `just check` | Format, lint and all tests |
 | `just shots` | Pictures of the window in `target/shots`. Look at them after each change to the window |
+| `just skills` | The Python tools of `edit-montage` |
 | `just playback film.js` | How many frames the window shows while a real film plays |
 
 The tests need a GPU and ffmpeg. `the_sound_is_the_clock` needs a sound device, so it runs only by hand.
