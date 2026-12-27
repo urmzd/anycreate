@@ -1,8 +1,8 @@
 //! The timeline. It reads the film and never changes it: the script is the only source.
 
 use crate::theme;
+use anycreate_core::{Film, Kind, Layer};
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use native_editor_core::{Film, Kind, Layer};
 
 const NAMES: f32 = 190.0;
 const RULER: f32 = 26.0;
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn the_top_layer_comes_first() {
-        let film = native_editor_core::run(
+        let film = anycreate_core::run(
             "solid({ name: 'a' }); group({ name: 'g' }, () => { solid({ name: 'b' }); solid({ name: 'c' }); }); solid({ name: 'd' });",
             std::path::Path::new("film.js"),
         )

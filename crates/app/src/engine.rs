@@ -1,8 +1,8 @@
 //! The work behind the window: one thread runs scripts, one draws, so typing never waits.
 
+use anycreate_core::{Film, ScriptError};
+use anycreate_render::{Compositor, Gpu, Picture, Problem, export, sound};
 use eframe::{egui, egui_wgpu::RenderState, wgpu};
-use native_editor_core::{Film, ScriptError};
-use native_editor_render::{Compositor, Gpu, Picture, Problem, export, sound};
 use std::{
     path::{Path, PathBuf},
     rc::Rc,
@@ -117,7 +117,7 @@ fn newest<T>(from: &Receiver<T>) -> Option<T> {
 
 fn run_scripts(path: &Path, mixes: &Sender<Arc<Film>>, scripts: &Receiver<String>, send: &Sender<Event>, ctx: &egui::Context) {
     while let Some(text) = newest(scripts) {
-        let event = match native_editor_core::run_with(&text, path, Rc::new(sound::Listener)) {
+        let event = match anycreate_core::run_with(&text, path, Rc::new(sound::Listener)) {
             Err(e) => Event::Failed(e),
             Ok(made) => {
                 let film = Arc::new(made.film);

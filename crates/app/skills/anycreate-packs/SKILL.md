@@ -1,21 +1,21 @@
 ---
-name: native-editor-packs
-description: Build, check and share packs for native-editor, which are folders with titles, captions, effects, looks and film templates that others import by name. Use when the user wants to turn part of a film into something reusable, make a template that others fill in, write a shader effect for films, keep one style for a brand, share or install a pack from a folder or a Git repository, or asks why a pack does not load. Do NOT use to make or edit one film (use native-editor).
+name: anycreate-packs
+description: Build, check and share packs for anycreate, which are folders with titles, captions, effects, looks and film templates that others import by name. Use when the user wants to turn part of a film into something reusable, make a template that others fill in, write a shader effect for films, keep one style for a brand, share or install a pack from a folder or a Git repository, or asks why a pack does not load. Do NOT use to make or edit one film (use anycreate).
 metadata:
-  title: native-editor packs
+  title: anycreate packs
   category: media
 ---
 
-# Packs for native-editor
+# Packs for anycreate
 
 A pack is a folder with a `pack.json`. It can live anywhere: in the folder of a film, in a repository of its own, or on the shelf of a computer.
 
 ## Build one
 
-1. `native-editor pack new my-titles` writes a pack that already works.
-2. From the folder of a film, run `native-editor pack link ../my-titles`. A change in the pack now shows in the film at once.
-3. Change the parts. After each change, run `native-editor pack check ../my-titles --pictures /tmp/look`, and look at the pictures.
-4. Share it: push the folder to Git. Others run `native-editor pack add owner/repo`.
+1. `anycreate pack new my-titles` writes a pack that already works.
+2. From the folder of a film, run `anycreate pack link ../my-titles`. A change in the pack now shows in the film at once.
+3. Change the parts. After each change, run `anycreate pack check ../my-titles --pictures /tmp/look`, and look at the pictures.
+4. Share it: push the folder to Git. Others run `anycreate pack add owner/repo`.
 
 ## What is in it
 
@@ -57,11 +57,11 @@ export default ({ title, color, at, to, length, film, asset }) => {
 
 1. `packs/<name>` beside the film (`pack add`)
 2. The folder in `packs.json` beside the film (`pack link`)
-3. Every folder in `NATIVE_EDITOR_PACKS`, for example a shared drive
+3. Every folder in `ANYCREATE_PACKS`, for example a shared drive
 4. The shelf of this computer (`pack add --shelf`)
 5. Built in: `basics`
 
-`native-editor pack list` shows what a film can use, and where it lives. Commit `packs.json` and `packs/` with the film, so it opens the same everywhere.
+`anycreate pack list` shows what a film can use, and where it lives. Commit `packs.json` and `packs/` with the film, so it opens the same everywhere.
 
 ## Before you share
 

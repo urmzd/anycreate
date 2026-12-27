@@ -10,6 +10,6 @@ hello('Hello');
 
 | To | Run |
 |---|---|
-| Check that everything works | `native-editor pack check` |
-| Try it in a film while you change it | `native-editor pack link <this folder>`, from the folder of the film |
-| Use it in a film | `native-editor pack add <this folder or its Git address>` |
+| Check that everything works | `anycreate pack check` |
+| Try it in a film while you change it | `anycreate pack link <this folder>`, from the folder of the film |
+| Use it in a film | `anycreate pack add <this folder or its Git address>` |

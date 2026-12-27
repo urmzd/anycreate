@@ -1,6 +1,6 @@
 # Sound
 
-Every `audio` is one sound. All of them play together, in the window and in the export. For every option, run `native-editor library audio`.
+Every `audio` is one sound. All of them play together, in the window and in the export. For every option, run `anycreate library audio`.
 
 ```js
 const song = audio('song.wav', { name: 'Music', start: 12, fadeIn: 0.5, fadeOut: 2 });
@@ -59,14 +59,14 @@ ellipse({ size: 400, scale: (t) => 0.8 + song.level(t, 'low') * 0.4 });
 
 A hit is the **start** of the sound, not its loudest point. That is where a cut or a strike must land.
 
-This finds clear drums well. In slow orchestral music it also finds other starts, so raise `strength`, or set the moments by hand with `beats` and `marker`. To see what it finds, run `native-editor listen song.wav`.
+This finds clear drums well. In slow orchestral music it also finds other starts, so raise `strength`, or set the moments by hand with `beats` and `marker`. To see what it finds, run `anycreate listen song.wav`.
 
 ## Export
 
 The export brings the whole mix to -14 LUFS and holds the peaks under -1 dB. Change the target with `film({ loudness: -16 })`.
 
 ```sh
-native-editor sound --tracks -o mix.wav    # the mix, and one file for each sound
+anycreate sound --tracks -o mix.wav    # the mix, and one file for each sound
 ```
 
 Each track starts at second 0 of the film, so the files line up in any other program. These files are not brought to -14 LUFS.

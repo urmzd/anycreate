@@ -1,7 +1,7 @@
 //! Effect pipelines. Every effect is one WGSL function, built once and kept.
 
 use crate::gpu::Gpu;
-use native_editor_core::Effect;
+use anycreate_core::Effect;
 use std::{collections::HashMap, rc::Rc};
 
 const START: &str = include_str!("shaders/effect.wgsl");
@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn every_effect_of_the_library_has_a_shader() {
-        let mut library: Vec<_> = native_editor_core::LIB.effects.iter().map(|(n, _)| n).collect();
+        let mut library: Vec<_> = anycreate_core::LIB.effects.iter().map(|(n, _)| n).collect();
         let mut shaders: Vec<_> = SOURCES.iter().map(|(n, _)| *n).collect();
         library.sort_unstable();
         shaders.sort_unstable();

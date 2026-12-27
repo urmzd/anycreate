@@ -1,7 +1,7 @@
 //! Makes sounds with known times and levels, then checks what the mixer and the listener do with them.
 
-use native_editor_core::{Film, LIB, run_with};
-use native_editor_render::sound::{Listener, RATE, Sound, listen, measure, mix, write_wav};
+use anycreate_core::{Film, LIB, run_with};
+use anycreate_render::sound::{Listener, RATE, Sound, listen, measure, mix, write_wav};
 use std::{f32::consts::TAU, path::Path, rc::Rc};
 
 struct Studio(tempfile::TempDir);

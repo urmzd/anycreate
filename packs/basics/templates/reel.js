@@ -1,5 +1,5 @@
 // A tall film. Fill in the inputs here, or from the command line:
-//   native-editor render film.js --set title="Summer camp" --set accent="#3aa0a0"
+//   anycreate render film.js --set title="Summer camp" --set accent="#3aa0a0"
 import { bigWords, endCard, progress, titleCard } from 'basics';
 
 const { opening, title, label, ending, address, accent, song } = inputs({

@@ -1,5 +1,5 @@
 [package]
-name = "native-editor"
+name = "anycreate"
 description = "A code-first film editor"
 version.workspace = true
 edition.workspace = true
@@ -9,15 +9,15 @@ authors.workspace = true
 publish.workspace = true
 
 [lib]
-name = "native_editor"
+name = "anycreate"
 
 [[bin]]
-name = "native-editor"
+name = "anycreate"
 path = "src/main.rs"
 
 [dependencies]
-native-editor-core.workspace = true
-native-editor-render.workspace = true
+anycreate-core.workspace = true
+anycreate-render.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 clap.workspace = true

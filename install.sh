@@ -1,16 +1,16 @@
 #!/bin/sh
-# install.sh — Installs the native-editor binary from GitHub releases.
+# install.sh — Installs the anycreate binary from GitHub releases.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/urmzd/native-editor/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/urmzd/anycreate/main/install.sh | sh
 #
 # Environment variables:
-#   NATIVE_EDITOR_VERSION     — version to install (e.g. "v0.2.0"); defaults to latest
-#   NATIVE_EDITOR_INSTALL_DIR — installation directory; defaults to $HOME/.local/bin
+#   ANYCREATE_VERSION     — version to install (e.g. "v0.2.0"); defaults to latest
+#   ANYCREATE_INSTALL_DIR — installation directory; defaults to $HOME/.local/bin
 
 set -eu
 
-REPO="urmzd/native-editor"
+REPO="urmzd/anycreate"
 
 # curl with optional auth — uses GH_TOKEN or GITHUB_TOKEN if set.
 gh_curl() {
@@ -49,8 +49,8 @@ main() {
             ;;
     esac
 
-    if [ -n "${NATIVE_EDITOR_VERSION:-}" ]; then
-        tag="$NATIVE_EDITOR_VERSION"
+    if [ -n "${ANYCREATE_VERSION:-}" ]; then
+        tag="$ANYCREATE_VERSION"
     else
         tag=$(gh_curl "https://api.github.com/repos/$REPO/releases/latest" \
             | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
@@ -59,17 +59,17 @@ main() {
         fi
     fi
 
-    artifact="native-editor-${target}"
+    artifact="anycreate-${target}"
     url="https://github.com/$REPO/releases/download/${tag}/${artifact}"
 
-    install_dir="${NATIVE_EDITOR_INSTALL_DIR:-$HOME/.local/bin}"
+    install_dir="${ANYCREATE_INSTALL_DIR:-$HOME/.local/bin}"
     mkdir -p "$install_dir"
 
-    echo "Downloading native-editor $tag for $target..."
-    gh_curl "$url" -o "$install_dir/native-editor"
-    chmod +x "$install_dir/native-editor"
+    echo "Downloading anycreate $tag for $target..."
+    gh_curl "$url" -o "$install_dir/anycreate"
+    chmod +x "$install_dir/anycreate"
 
-    echo "Installed native-editor to $install_dir/native-editor"
+    echo "Installed anycreate to $install_dir/anycreate"
     command -v ffmpeg >/dev/null 2>&1 || echo "It also needs ffmpeg: brew install ffmpeg, or apt install ffmpeg"
 
     case ":$PATH:" in
@@ -99,7 +99,7 @@ add_to_path() {
             mkdir -p "$(dirname "$profile")"
             {
                 echo ""
-                echo "# Added by native-editor installer"
+                echo "# Added by anycreate installer"
                 echo "set -Ux fish_user_paths $install_dir \$fish_user_paths"
             } >> "$profile"
             echo "Added $install_dir to $profile"
@@ -108,7 +108,7 @@ add_to_path() {
     elif [ -n "$profile" ] && ! grep -q "$install_dir" "$profile" 2>/dev/null; then
         {
             echo ""
-            echo "# Added by native-editor installer"
+            echo "# Added by anycreate installer"
             echo "export PATH=\"$install_dir:\$PATH\""
         } >> "$profile"
         echo "Added $install_dir to $profile"

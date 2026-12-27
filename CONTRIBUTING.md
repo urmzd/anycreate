@@ -3,8 +3,8 @@
 You need Rust, ffmpeg and [just](https://github.com/casey/just). On Linux, also install `libasound2-dev`.
 
 ```sh
-git clone https://github.com/urmzd/native-editor.git
-cd native-editor
+git clone https://github.com/urmzd/anycreate.git
+cd anycreate
 just run templates/film.js
 ```
 

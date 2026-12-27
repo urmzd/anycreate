@@ -1,6 +1,6 @@
 # The film language
 
-A film is a JavaScript file. It calls functions, and each call adds a layer. The script runs once, then the engine draws the result. This page explains the ideas. For every option and default, run `native-editor library` or `native-editor library video`.
+A film is a JavaScript file. It calls functions, and each call adds a layer. The script runs once, then the engine draws the result. This page explains the ideas. For every option and default, run `anycreate library` or `anycreate library video`.
 
 ## Order and time
 

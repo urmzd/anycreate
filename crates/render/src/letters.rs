@@ -1,8 +1,8 @@
 //! Words. Each part that can arrive on its own is one small picture.
 
 use crate::gpu::{Gpu, Picture};
+use anycreate_core::{Align, Reveal, Text};
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, LetterSpacing, Metrics, Shaping, Style, SwashCache, SwashContent, Weight, Wrap, fontdb};
-use native_editor_core::{Align, Reveal, Text};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,

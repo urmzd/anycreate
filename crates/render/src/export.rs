@@ -5,8 +5,8 @@ use crate::{
     gpu::Picture,
     sound,
 };
+use anycreate_core::Film;
 use anyhow::{Context, Result, anyhow, bail};
-use native_editor_core::Film;
 use serde::Serialize;
 use std::{
     collections::VecDeque,

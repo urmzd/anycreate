@@ -1,7 +1,7 @@
 //! Colours, type and spacing. One accent marks what is selected, playing or in focus.
 
+use anycreate_core::Kind;
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, vec2};
-use native_editor_core::Kind;
 use std::sync::Arc;
 
 const fn hex(rgb: u32) -> Color32 {

@@ -1,10 +1,10 @@
-//! `native-editor mcp serve`: lets an agent read the library, check a film and look at its frames.
+//! `anycreate mcp serve`: lets an agent read the library, check a film and look at its frames.
 //! One JSON message on each line. Nothing here writes a file or exports a film.
 
+use anycreate_core::{LIB, Setting, Shelf, load};
+use anycreate_render::{Compositor, Gpu, export, sound};
 use anyhow::Result;
 use base64::Engine;
-use native_editor_core::{LIB, Setting, Shelf, load};
-use native_editor_render::{Compositor, Gpu, export, sound};
 use serde_json::{Map, Value, json};
 use std::{
     io::{BufRead, Write},
@@ -31,7 +31,7 @@ pub fn tools() -> Value {
           "description": "Runs a film script. Returns its size, length, layers and markers, or the mistake with its line and its fix.",
           "inputSchema": { "type": "object", "additionalProperties": false, "required": ["film"], "properties": { "film": film, "inputs": fill } } },
         { "name": "look", "title": "Look at frames", "annotations": reads,
-          "description": "Draws a film at up to 6 seconds and returns the pictures. Use it after each change, and look at the result before you say that it is done. It makes no file. To export, run: native-editor render.",
+          "description": "Draws a film at up to 6 seconds and returns the pictures. Use it after each change, and look at the result before you say that it is done. It makes no file. To export, run: anycreate render.",
           "inputSchema": { "type": "object", "additionalProperties": false, "required": ["film", "at"], "properties": {
             "film": film, "inputs": fill,
             "at": { "type": "array", "description": "Film seconds, 1 to 6 of them.", "items": { "type": "number", "minimum": 0 }, "minItems": 1, "maxItems": MOST_FRAMES } } } }
@@ -66,7 +66,7 @@ fn handle(root: &Path, renderer: &mut Option<Compositor>, line: &str) -> Option<
             let asked = message["params"]["protocolVersion"].as_str().unwrap_or("");
             let version = VERSIONS.iter().find(|v| **v == asked).unwrap_or(&VERSIONS[0]);
             done(
-                json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": { "name": "native-editor", "version": env!("CARGO_PKG_VERSION") } }),
+                json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": { "name": "anycreate", "version": env!("CARGO_PKG_VERSION") } }),
             )
         }
         "ping" => done(json!({})),

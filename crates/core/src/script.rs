@@ -142,7 +142,7 @@ pub fn run_with(source: &str, path: &Path, setting: impl Into<Setting>) -> Resul
         globals.set("__library", crate::LIBRARY).catch(&ctx).map_err(fail)?;
         globals.set("__read", Function::new(ctx.clone(), read)).catch(&ctx).map_err(fail)?;
         let mut options = rquickjs::context::EvalOptions::default();
-        options.filename = Some("native-editor:prelude".into());
+        options.filename = Some("anycreate:prelude".into());
         ctx.eval_with_options::<(), _>(PRELUDE, options).catch(&ctx).map_err(fail)?;
 
         let done = Module::evaluate(ctx.clone(), name.as_str(), source).catch(&ctx).map_err(fail)?;
@@ -201,7 +201,7 @@ fn explain(error: CaughtError, film: &str, spent: Duration) -> ScriptError {
     if spent > TIME_LIMIT {
         return ScriptError::plain(format!("The script ran for more than {} seconds. Look for a loop that never ends.", TIME_LIMIT.as_secs()));
     }
-    let known = |file: Option<String>| file.filter(|f| f != film && f != "native-editor:prelude");
+    let known = |file: Option<String>| file.filter(|f| f != film && f != "anycreate:prelude");
     match error {
         CaughtError::Exception(e) => {
             let message = e.message().unwrap_or_else(|| "The script failed.".into());
@@ -236,7 +236,7 @@ fn first_place(stack: &str) -> Option<(String, u32)> {
             Some(file) => (file, middle.parse().ok()?),
             None => (middle, last.parse().ok()?),
         };
-        (!file.starts_with("native-editor:")).then(|| (file.to_string(), line))
+        (!file.starts_with("anycreate:")).then(|| (file.to_string(), line))
     })
 }
 

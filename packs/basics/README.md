@@ -10,4 +10,4 @@ lowerThird('Ana Silva', { at: 3, role: 'Director' });
 adjustment(dream(0.4));
 ```
 
-See every part with `native-editor library titleCard`.
+See every part with `anycreate library titleCard`.

@@ -23,8 +23,8 @@ impl Home {
         std::fs::write(self.path(name), text).unwrap();
     }
     fn command(&self, folder: &str) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_native-editor"));
-        c.current_dir(self.path(folder)).env("HOME", self.0.path()).env_remove("XDG_DATA_HOME").env_remove("NATIVE_EDITOR_PACKS");
+        let mut c = Command::new(env!("CARGO_BIN_EXE_anycreate"));
+        c.current_dir(self.path(folder)).env("HOME", self.0.path()).env_remove("XDG_DATA_HOME").env_remove("ANYCREATE_PACKS");
         c
     }
     fn run(&self, folder: &str, args: &[&str]) -> Output {
@@ -93,14 +93,14 @@ fn a_new_pack_works_linked_copied_and_on_the_shelf() {
 
     // On the shelf: every film of this person has it.
     h.ok("", &["pack", "add", "my-titles", "--shelf"]);
-    assert!(h.path(".local/share/native-editor/packs/my-titles/pack.json").exists());
+    assert!(h.path(".local/share/anycreate/packs/my-titles/pack.json").exists());
     h.ok("film", &["check"]);
 
     // A shared folder works too.
-    std::fs::remove_dir_all(h.path(".local/share/native-editor/packs")).unwrap();
+    std::fs::remove_dir_all(h.path(".local/share/anycreate/packs")).unwrap();
     h.write("shared/x.txt", "");
     std::fs::rename(h.path("my-titles"), h.path("shared/my-titles")).unwrap();
-    assert!(h.command("film").arg("check").env("NATIVE_EDITOR_PACKS", h.path("shared")).status().unwrap().success());
+    assert!(h.command("film").arg("check").env("ANYCREATE_PACKS", h.path("shared")).status().unwrap().success());
 }
 
 #[test]
@@ -154,8 +154,8 @@ fn agents_get_the_skills_and_the_server() {
     let o = h.command("film").args(["bootstrap", "--format", "json"]).env("PATH", "/usr/bin:/bin").output().unwrap();
     let report: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert!(o.status.success() && report["anycontext"] == false);
-    for s in ["native-editor", "native-editor-packs"] {
-        assert!(h.path(&format!(".local/share/native-editor/skills/{s}/SKILL.md")).exists());
+    for s in ["anycreate", "anycreate-packs"] {
+        assert!(h.path(&format!(".local/share/anycreate/skills/{s}/SKILL.md")).exists());
     }
     assert_eq!(h.json("film", &["mcp", "tools"])["tools"].as_array().unwrap().len(), 3);
 
@@ -178,9 +178,9 @@ fn agents_get_the_skills_and_the_server() {
 #[test]
 fn the_small_verbs_answer_as_the_other_tools_do() {
     let h = Home::new();
-    assert_eq!(h.ok("", &["version"]).trim(), format!("native-editor v{}", env!("CARGO_PKG_VERSION")));
-    assert_eq!(h.json("", &["version"])["name"], "native-editor");
-    assert!(h.ok("", &["completions", "zsh"]).contains("#compdef native-editor"));
+    assert_eq!(h.ok("", &["version"]).trim(), format!("anycreate v{}", env!("CARGO_PKG_VERSION")));
+    assert_eq!(h.json("", &["version"])["name"], "anycreate");
+    assert!(h.ok("", &["completions", "zsh"]).contains("#compdef anycreate"));
     assert!(h.ok("", &["library", "titleCard"]).contains("import { titleCard } from 'basics';"));
-    assert!(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/native-editor/SKILL.md").exists());
+    assert!(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/anycreate/SKILL.md").exists());
 }

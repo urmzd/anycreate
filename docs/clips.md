@@ -5,7 +5,7 @@ These commands use Apple's frameworks, so they need a Mac with the Swift compile
 ## Slow motion
 
 ```sh
-native-editor slow clip.mp4 clip.slow.mov --factor 4
+anycreate slow clip.mp4 clip.slow.mov --factor 4
 ```
 
 The new file plays four times slower. Every real frame stays, with new frames between them. To keep your clip times, multiply:
@@ -22,8 +22,8 @@ It needs macOS 15.4 or later.
 ## People cut-out
 
 ```sh
-native-editor cutout clip.mp4 clip.people.mp4                  # everyone
-native-editor cutout clip.mp4 clip.people.mp4 --who largest    # the person who fills most of the frame
+anycreate cutout clip.mp4 clip.people.mp4                  # everyone
+anycreate cutout clip.mp4 clip.people.mp4 --who largest    # the person who fills most of the frame
 ```
 
 White is a person. Use the file as a mask:
@@ -39,5 +39,5 @@ The edge is clean when a person stands apart. It gets soft where two people hold
 ## Motion blur
 
 ```sh
-native-editor motion-blur clip.mp4 clip.blur.mov --strength 50
+anycreate motion-blur clip.mp4 clip.blur.mov --strength 50
 ```

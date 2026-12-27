@@ -1,6 +1,6 @@
 //! What a person who writes a film can rely on.
 
-use native_editor_core::{Ears, Film, Kind, LIB, Layer, ScriptError, run, run_with};
+use anycreate_core::{Ears, Film, Kind, LIB, Layer, ScriptError, run, run_with};
 use std::{path::Path, rc::Rc, sync::Arc};
 
 fn film(source: &str) -> Film {
@@ -217,17 +217,17 @@ fn a_film_can_import_files_and_read_json() {
     write("brand/ink.js", "export const ink = '#ff0000';");
     write("words.json", r#"["One", "Two"]"#);
     write("film.js", "import { title } from './brand/style.js';\nfor (const w of json('words.json')) title(w);");
-    let loaded = native_editor_core::load(&dir.path().join("film.js"), std::rc::Rc::new(native_editor_core::Deaf)).unwrap();
+    let loaded = anycreate_core::load(&dir.path().join("film.js"), std::rc::Rc::new(anycreate_core::Deaf)).unwrap();
     assert_eq!(loaded.film.layers.len(), 2);
     assert_eq!(loaded.files.len(), 3);
     let Kind::Text(t) = &loaded.film.layers[1].kind else { panic!() };
     assert_eq!((t.text.as_str(), t.color.at::<4>(0)), ("Two", [1.0, 0.0, 0.0, 1.0]));
 
     write("brand/style.js", "\n\nexport const title = (words) => text(words, { colr: 1 });");
-    let e = native_editor_core::load(&dir.path().join("film.js"), std::rc::Rc::new(native_editor_core::Deaf)).unwrap_err();
+    let e = anycreate_core::load(&dir.path().join("film.js"), std::rc::Rc::new(anycreate_core::Deaf)).unwrap_err();
     assert_eq!((e.file.as_deref(), e.line), (Some("brand/style.js"), Some(3)));
     write("film.js", "import { a } from './none.js';");
-    assert!(native_editor_core::load(&dir.path().join("film.js"), std::rc::Rc::new(native_editor_core::Deaf)).unwrap_err().message.contains("none.js"));
+    assert!(anycreate_core::load(&dir.path().join("film.js"), std::rc::Rc::new(anycreate_core::Deaf)).unwrap_err().message.contains("none.js"));
 }
 
 #[test]

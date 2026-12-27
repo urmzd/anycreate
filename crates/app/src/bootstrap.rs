@@ -1,4 +1,4 @@
-//! `native-editor bootstrap`: agents on this computer learn to use the editor.
+//! `anycreate bootstrap`: agents on this computer learn to use the editor.
 //!
 //! The skills are part of the program, so they always describe this version. `bootstrap` writes them to a folder
 //! that the editor owns, then asks anycontext to install them and to register the MCP server.
@@ -8,10 +8,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::{path::PathBuf, process::Command};
 
-const NAME: &str = "native-editor";
+const NAME: &str = "anycreate";
 /// The skill that is named after the program comes first.
 pub const SKILLS: &[(&str, &str)] =
-    &[("native-editor", include_str!("../skills/native-editor/SKILL.md")), ("native-editor-packs", include_str!("../skills/native-editor-packs/SKILL.md"))];
+    &[("anycreate", include_str!("../skills/anycreate/SKILL.md")), ("anycreate-packs", include_str!("../skills/anycreate-packs/SKILL.md"))];
 
 #[derive(Debug, Serialize)]
 pub struct Skill {
@@ -66,7 +66,7 @@ fn works(program: &str) -> bool {
     Command::new(program).arg("--version").output().is_ok_and(|o| o.status.success())
 }
 
-/// `native-editor` when it is on PATH. Otherwise the full path of this program.
+/// `anycreate` when it is on PATH. Otherwise the full path of this program.
 fn command() -> String {
     if works(NAME) { NAME.into() } else { std::env::current_exe().map_or(NAME.into(), |p| p.to_string_lossy().into_owned()) }
 }

@@ -7,6 +7,8 @@ use crate::{
     theme,
     timeline::{self, View, Wave, clock},
 };
+use anycreate_core::{Film, LIB, ScriptError, Shelf};
+use anycreate_render::{Problem, export::Report};
 use anyhow::{Context as _, Result};
 use eframe::egui::{
     self, Align, Align2, Button, CentralPanel, CornerRadius, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Popup, PopupCloseBehavior, Pos2, Rect, RichText,
@@ -14,8 +16,6 @@ use eframe::egui::{
     text::{CCursor, CCursorRange},
     vec2,
 };
-use native_editor_core::{Film, LIB, ScriptError, Shelf};
-use native_editor_render::{Problem, export::Report};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -253,7 +253,7 @@ impl App {
                             file: p.file.clone(),
                             at: p.at,
                             to: p.to,
-                            peaks: even_peaks(&p.samples[..((p.to - p.at) * native_editor_render::sound::RATE as f64) as usize * 2]),
+                            peaks: even_peaks(&p.samples[..((p.to - p.at) * anycreate_render::sound::RATE as f64) as usize * 2]),
                         })
                         .collect();
                     self.sound_error = None;
@@ -297,7 +297,7 @@ impl App {
                     }
                     Err(_) => {} // the file is between two saves of another program
                 }
-            } else if path.components().any(|c| c.as_os_str() == native_editor_core::packs::FOLDER) {
+            } else if path.components().any(|c| c.as_os_str() == anycreate_core::packs::FOLDER) {
                 self.shelf = Shelf::open(&folder(&self.path));
                 again = true;
             } else if self.files.iter().any(|f| same(&path, f)) {
@@ -830,7 +830,7 @@ fn menu(shelf: &Shelf) -> Vec<(String, Vec<Item>)> {
 
 /// Quiet sounds fill their row too. Only the shape matters in a timeline.
 fn even_peaks(samples: &[f32]) -> Vec<f32> {
-    let mut peaks = native_editor_render::sound::peaks(samples, 8000);
+    let mut peaks = anycreate_render::sound::peaks(samples, 8000);
     let top = peaks.iter().fold(0.02f32, |m, p| m.max(*p));
     peaks.iter_mut().for_each(|p| *p /= top);
     peaks
@@ -847,7 +847,7 @@ fn menu_row(ui: &mut Ui, item: &Item) -> bool {
     r.clicked()
 }
 
-fn describe(o: &native_editor_core::Opt) -> String {
+fn describe(o: &anycreate_core::Opt) -> String {
     let mut s = format!("{}.", o.about.trim_end_matches('.'));
     if !o.choices.is_empty() {
         s += &format!(" One of: {}.", o.choices.join(", "));
@@ -868,7 +868,7 @@ fn same(a: &Path, b: &Path) -> bool {
 }
 
 fn uses(film: &Film, path: &Path, root: &Path) -> bool {
-    use native_editor_core::{Kind, Mask};
+    use anycreate_core::{Kind, Mask};
     let source = |s: &str| same(&root.join(s), path);
     film.audio.iter().any(|a| source(&a.source))
         || film.walk().iter().any(|(_, l)| {

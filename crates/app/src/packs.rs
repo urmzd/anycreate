@@ -1,12 +1,12 @@
 //! Makes, checks, links and adds packs.
 
-use anyhow::{Context, Result, bail};
-use native_editor_core::{
+use anycreate_core::{
     Film, Shelf,
     packs::{self, FOLDER, LIST, Origin, Pack},
     run_with,
 };
-use native_editor_render::{Compositor, Gpu, export, sound};
+use anycreate_render::{Compositor, Gpu, export, sound};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -59,7 +59,7 @@ pub fn link(film: &Path, folder: &Path) -> Result<Pack> {
     let pack = Pack::open(folder).map_err(|e| anyhow::anyhow!(e))?;
     let name = pack.manifest.name.clone();
     if film.join(FOLDER).join(&name).exists() {
-        bail!("The film has its own copy of '{name}' in {}. Remove it first: native-editor pack remove {name}", film.join(FOLDER).join(&name).display());
+        bail!("The film has its own copy of '{name}' in {}. Remove it first: anycreate pack remove {name}", film.join(FOLDER).join(&name).display());
     }
     let mut list = origins(film)?;
     let whole = folder.canonicalize()?;
@@ -78,7 +78,7 @@ fn near(film: &Path, pack: &Path) -> Option<PathBuf> {
 
 pub fn remove(film: &Path, name: &str) -> Result<()> {
     let mut list = origins(film)?;
-    let Some(origin) = list.remove(name) else { bail!("{} has no pack '{name}'. See the packs with: native-editor pack list", film.join(LIST).display()) };
+    let Some(origin) = list.remove(name) else { bail!("{} has no pack '{name}'. See the packs with: anycreate pack list", film.join(LIST).display()) };
     if origin.path.is_none() {
         // Only a copy that `pack add` made. A linked folder belongs to the person.
         let copy = film.join(FOLDER).join(name);

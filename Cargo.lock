@@ -237,6 +237,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "anycreate"
+version = "0.1.0"
+dependencies = [
+ "anycreate-core",
+ "anycreate-render",
+ "anyhow",
+ "base64 0.22.1",
+ "clap",
+ "clap_complete",
+ "cpal",
+ "eframe",
+ "egui_kittest",
+ "image",
+ "notify",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
+name = "anycreate-core"
+version = "0.1.0"
+dependencies = [
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "anycreate-render"
+version = "0.1.0"
+dependencies = [
+ "anycreate-core",
+ "anyhow",
+ "bytemuck",
+ "cosmic-text",
+ "image",
+ "pollster",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wgpu",
+]
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2359,55 +2408,6 @@ dependencies = [
  "indexmap",
  "rustc-hash 1.1.0",
  "thiserror 2.0.24",
-]
-
-[[package]]
-name = "native-editor"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "clap",
- "clap_complete",
- "cpal",
- "eframe",
- "egui_kittest",
- "image",
- "native-editor-core",
- "native-editor-render",
- "notify",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "ureq",
-]
-
-[[package]]
-name = "native-editor-core"
-version = "0.1.0"
-dependencies = [
- "rquickjs",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "native-editor-render"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bytemuck",
- "cosmic-text",
- "image",
- "native-editor-core",
- "pollster",
- "serde",
- "serde_json",
- "tempfile",
- "wgpu",
 ]
 
 [[package]]

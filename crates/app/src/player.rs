@@ -1,7 +1,7 @@
 //! Plays the sound of the film. While it plays, the sound is the clock.
 
+use anycreate_render::sound::{RATE, Sound};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use native_editor_render::sound::{RATE, Sound};
 use std::{
     sync::{
         Arc, Mutex,

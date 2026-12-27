@@ -20,7 +20,7 @@ impl Gpu {
         .context("This computer has no GPU that the editor can use")?;
         let limits = adapter.limits();
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("native-editor"),
+            label: Some("anycreate"),
             required_limits: wgpu::Limits { max_texture_dimension_2d: limits.max_texture_dimension_2d.min(16384), ..Default::default() },
             ..Default::default()
         }))

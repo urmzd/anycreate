@@ -1,9 +1,9 @@
+use anycreate::{App, bootstrap, mcp, packs, self_update, tools};
+use anycreate_core::{Film, LIB, Loaded, Setting, Shelf};
+use anycreate_render::{Compositor, Gpu, export, media, sound};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use eframe::egui;
-use native_editor::{App, bootstrap, mcp, packs, self_update, tools};
-use native_editor_core::{Film, LIB, Loaded, Setting, Shelf};
-use native_editor_render::{Compositor, Gpu, export, media, sound};
 use serde_json::json;
 use std::{
     path::{Path, PathBuf},
@@ -15,10 +15,10 @@ const TEMPLATE: &str = include_str!("../../../templates/film.js");
 /// A code-first film editor. Write a film as a short script and see every change at once.
 #[derive(Parser)]
 #[command(
-    name = "native-editor",
+    name = "anycreate",
     version,
     args_conflicts_with_subcommands = true,
-    after_help = "Examples:\n  native-editor init          write a first film\n  native-editor               open film.js from this folder\n  native-editor render film.js -o out.mp4"
+    after_help = "Examples:\n  anycreate init          write a first film\n  anycreate               open film.js from this folder\n  anycreate render film.js -o out.mp4"
 )]
 struct Cli {
     /// The film to open. film.js in this folder by default
@@ -267,7 +267,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 print(json!({ "templates": all.iter().map(|(n, a)| json!({ "name": n, "about": a })).collect::<Vec<_>>() }))?;
             } else {
                 all.iter().for_each(|(n, a)| println!("{n:<20} {a}"));
-                eprintln!("Start from one with: native-editor init --template {}", all.first().map_or("basics/reel", |t| &t.0));
+                eprintln!("Start from one with: anycreate init --template {}", all.first().map_or("basics/reel", |t| &t.0));
             }
         }
         Verb::Init { file, force, template, .. } => {
@@ -283,7 +283,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 print(json!({ "file": file }))?;
             } else {
                 println!("{}", file.display());
-                eprintln!("Open it with: native-editor {}", file.display());
+                eprintln!("Open it with: anycreate {}", file.display());
             }
         }
         Verb::Check { file, set } => return check(&file, inputs(set), as_json),
@@ -377,10 +377,10 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Verb::Mcp(McpVerb::Tools) => print(mcp::tools())?,
         Verb::Mcp(McpVerb::Serve { root }) => mcp::serve(&root)?,
-        Verb::Completions { shell } => clap_complete::generate(shell, &mut <Cli as clap::CommandFactory>::command(), "native-editor", &mut std::io::stdout()),
+        Verb::Completions { shell } => clap_complete::generate(shell, &mut <Cli as clap::CommandFactory>::command(), "anycreate", &mut std::io::stdout()),
         Verb::Update => {
             let current = env!("CARGO_PKG_VERSION");
-            let (to, updated) = match self_update::self_update("urmzd/native-editor", current, "native-editor")? {
+            let (to, updated) = match self_update::self_update("urmzd/anycreate", current, "anycreate")? {
                 self_update::UpdateResult::AlreadyUpToDate => (current.to_string(), false),
                 self_update::UpdateResult::Updated { to, .. } => (to, true),
             };
@@ -391,7 +391,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             }
         }
         Verb::Sound { file, out, tracks } => {
-            let film = native_editor_core::load(&file, setting(Inputs::new()))?.film;
+            let film = anycreate_core::load(&file, setting(Inputs::new()))?.film;
             let mix = sound::mix(&film, &root(&file))?.context("The film has no sound")?;
             sound::write_wav(&out, &mix.samples)?;
             let (loudness, peak) = sound::measure(&out, false)?;
@@ -435,27 +435,27 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Verb::MotionBlur { input, output, strength } => print(tools::motion_blur(&input, &output, strength)?)?,
         Verb::Cutout { input, output, who } => print(tools::cutout(&input, &output, who)?)?,
         Verb::Doctor => return doctor(as_json),
-        Verb::Version if as_json => print(json!({ "name": "native-editor", "version": env!("CARGO_PKG_VERSION") }))?,
-        Verb::Version => println!("native-editor v{}", env!("CARGO_PKG_VERSION")),
+        Verb::Version if as_json => print(json!({ "name": "anycreate", "version": env!("CARGO_PKG_VERSION") }))?,
+        Verb::Version => println!("anycreate v{}", env!("CARGO_PKG_VERSION")),
     }
     Ok(ExitCode::SUCCESS)
 }
 
 fn open(file: &Path, at: f64) -> Result<()> {
     if !file.exists() {
-        bail!("There is no film at {}. Write a first one with: native-editor init", file.display());
+        bail!("There is no film at {}. Write a first one with: anycreate init", file.display());
     }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
-            .with_title(format!("{} - native-editor", file.file_name().unwrap_or_default().to_string_lossy()))
+            .with_title(format!("{} - anycreate", file.file_name().unwrap_or_default().to_string_lossy()))
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([760.0, 480.0])
             .with_icon(egui::IconData::default()),
         ..Default::default()
     };
     let path = file.to_path_buf();
-    eframe::run_native("native-editor", options, Box::new(move |cc| Ok(Box::new(App::new(cc, &path, at)?)))).map_err(|e| anyhow::anyhow!("{e}"))
+    eframe::run_native("anycreate", options, Box::new(move |cc| Ok(Box::new(App::new(cc, &path, at)?)))).map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 fn root(file: &Path) -> PathBuf {
@@ -470,7 +470,7 @@ fn from_template(root: &Path, name: &str) -> Result<String> {
         shelf.packs.iter().filter(|p| pack.is_none_or(|n| n == p.manifest.name)).filter_map(|p| p.manifest.templates.get(template).map(|t| (p, t))).collect();
     match found[..] {
         [(p, t)] => p.read(&t.file).map(|t| t.into_owned()).map_err(|e| anyhow::anyhow!(e)),
-        [] => bail!("There is no template '{name}'. See them with: native-editor init --list"),
+        [] => bail!("There is no template '{name}'. See them with: anycreate init --list"),
         _ => bail!("More than one pack has a template '{template}'. Name the pack: {}/{template}", found[0].0.manifest.name),
     }
 }
@@ -509,7 +509,7 @@ fn pack(verb: PackVerb, as_json: bool) -> Result<ExitCode> {
             let p = packs::create(&folder, name)?;
             show(json!({ "name": p.manifest.name, "folder": folder }), format!("{}", folder.display()))?;
             if !as_json {
-                eprintln!("Try it in a film: native-editor pack link {}\nCheck it: native-editor pack check {}", folder.display(), folder.display());
+                eprintln!("Try it in a film: anycreate pack link {}\nCheck it: anycreate pack check {}", folder.display(), folder.display());
             }
         }
         PackVerb::Check { folder, pictures } => {
@@ -576,15 +576,15 @@ fn pack(verb: PackVerb, as_json: bool) -> Result<ExitCode> {
 }
 
 fn ready(file: &Path, inputs: Inputs) -> Result<(Film, Compositor)> {
-    let Loaded { film, .. } = native_editor_core::load(file, setting(inputs))?;
+    let Loaded { film, .. } = anycreate_core::load(file, setting(inputs))?;
     let mut renderer = Compositor::new(Gpu::headless()?);
     renderer.set_root(&root(file));
     Ok((film, renderer))
 }
 
 fn check(file: &Path, inputs: Inputs, as_json: bool) -> Result<ExitCode> {
-    use native_editor_core::{Kind, Mask};
-    let Loaded { film, files } = match native_editor_core::load(file, setting(inputs)) {
+    use anycreate_core::{Kind, Mask};
+    let Loaded { film, files } = match anycreate_core::load(file, setting(inputs)) {
         Ok(l) => l,
         Err(e) if as_json => {
             println!("{}", serde_json::to_string_pretty(&json!({ "ok": false, "error": { "message": e.message, "file": e.file, "line": e.line } }))?);
@@ -675,13 +675,13 @@ fn library(name: Option<&str>, as_json: bool) -> Result<()> {
             let looks = m.looks.iter().map(|(n, l)| (n, l.about.as_str()));
             group(&format!("Pack: {}", m.name), m.parts.iter().chain(m.effects.iter()).map(|(n, i)| (n, i.about.as_str())).chain(looks).collect());
         }
-        println!("Show one with its options: native-editor library grade");
+        println!("Show one with its options: anycreate library grade");
         return Ok(());
     };
     let shelf = Shelf::open(Path::new("."));
-    let found = shelf.find(name).with_context(|| {
-        format!("There is no '{name}' in the library or in the packs here. List them with: native-editor library, and: native-editor pack list")
-    })?;
+    let found = shelf
+        .find(name)
+        .with_context(|| format!("There is no '{name}' in the library or in the packs here. List them with: anycreate library, and: anycreate pack list"))?;
     let (about, options, pack) = (found.about, found.options, found.pack);
     let snippet = shelf.snippet(name).unwrap_or_default();
     if as_json {

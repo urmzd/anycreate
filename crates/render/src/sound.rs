@@ -1,7 +1,7 @@
 //! Sound. ffmpeg only decodes. The mix, the effects and the listening are here, so a change is heard at once.
 
+use anycreate_core::{Audio, Duck, Effect, Film, Track};
 use anyhow::{Context, Result, anyhow, bail};
-use native_editor_core::{Audio, Duck, Effect, Film, Track};
 use std::{
     collections::HashMap,
     io::Write,
@@ -424,7 +424,7 @@ pub struct Levels {
 /// Lets a film script listen to its sounds.
 pub struct Listener;
 
-impl native_editor_core::Ears for Listener {
+impl anycreate_core::Ears for Listener {
     fn hear(&self, file: &Path) -> Result<Arc<String>, String> {
         let key = (file.to_path_buf(), changed(file));
         if let Some(h) = cache().heard.get(&key) {

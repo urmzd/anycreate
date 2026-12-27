@@ -1,9 +1,9 @@
 //! Uses the window as a person does: clicks, types, and reads what is on the screen.
-//! Set NATIVE_EDITOR_SHOTS to a folder to keep pictures of the states.
+//! Set ANYCREATE_SHOTS to a folder to keep pictures of the states.
 
+use anycreate::App;
 use eframe::egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
-use native_editor::App;
 use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -52,7 +52,7 @@ impl Desk {
         }
     }
     fn shot(&mut self, name: &str) {
-        if let Some(folder) = std::env::var_os("NATIVE_EDITOR_SHOTS") {
+        if let Some(folder) = std::env::var_os("ANYCREATE_SHOTS") {
             std::fs::create_dir_all(&folder).unwrap();
             self.harness.render().unwrap().save(Path::new(&folder).join(format!("{name}.png"))).unwrap();
         }
@@ -258,7 +258,7 @@ fn a_small_window_keeps_every_part() {
 
 /// A quiet song with a drum each half second, and a voice made of short tones.
 fn record(folder: &Path) {
-    use native_editor_render::sound::{RATE, write_wav};
+    use anycreate_render::sound::{RATE, write_wav};
     use std::f32::consts::TAU;
     let make = |name: &str, seconds: f32, wave: &dyn Fn(f32) -> f32| {
         let samples: Vec<f32> = (0..(seconds * RATE as f32) as usize).flat_map(|i| [wave(i as f32 / RATE as f32); 2]).collect();
@@ -315,11 +315,11 @@ fn space_and_arrows_move_through_the_film() {
     d.until("space pauses", |h| !h.state().is_playing());
 }
 
-/// Measures playback of a real film: NATIVE_EDITOR_FILM=/path/film.js cargo test --release -- --ignored playback --nocapture
+/// Measures playback of a real film: ANYCREATE_FILM=/path/film.js cargo test --release -- --ignored playback --nocapture
 #[test]
 #[ignore = "needs a film with footage"]
 fn playback_keeps_up() {
-    let path = PathBuf::from(std::env::var_os("NATIVE_EDITOR_FILM").expect("NATIVE_EDITOR_FILM names the film"));
+    let path = PathBuf::from(std::env::var_os("ANYCREATE_FILM").expect("ANYCREATE_FILM names the film"));
     let mut harness =
         Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(2.0).wgpu().build_eframe(move |cc| App::new(cc, &path, 0.0).unwrap());
     while !harness.state().settled() {

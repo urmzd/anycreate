@@ -1,8 +1,8 @@
 //! What the editor knows about the script text: colours, statements, and the function under the cursor.
 
 use crate::theme;
+use anycreate_core::Shelf;
 use eframe::egui::{Color32, TextFormat, text::LayoutJob};
-use native_editor_core::Shelf;
 use std::ops::Range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

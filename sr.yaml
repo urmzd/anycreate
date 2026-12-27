@@ -63,7 +63,7 @@ packages:
     stage_files:
       - Cargo.lock
     artifacts:
-      - release-assets/native-editor-x86_64-unknown-linux-gnu
-      - release-assets/native-editor-aarch64-unknown-linux-gnu
-      - release-assets/native-editor-x86_64-apple-darwin
-      - release-assets/native-editor-aarch64-apple-darwin
+      - release-assets/anycreate-x86_64-unknown-linux-gnu
+      - release-assets/anycreate-aarch64-unknown-linux-gnu
+      - release-assets/anycreate-x86_64-apple-darwin
+      - release-assets/anycreate-aarch64-apple-darwin

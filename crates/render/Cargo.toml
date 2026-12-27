@@ -1,5 +1,5 @@
 [package]
-name = "native-editor-render"
+name = "anycreate-render"
 description = "Draws a film on the GPU: layers, effects, clips, letters, sound and export"
 version.workspace = true
 edition.workspace = true
@@ -9,7 +9,7 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-native-editor-core.workspace = true
+anycreate-core.workspace = true
 anyhow.workspace = true
 bytemuck.workspace = true
 cosmic-text.workspace = true

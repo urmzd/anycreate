@@ -6,8 +6,8 @@ use crate::{
     letters::Letters,
     media::Media,
 };
+use anycreate_core::{Blend, Effect, Film, Fit, GradientShape, Kind, Layer, Mask, MaskShape, Text};
 use bytemuck::{Pod, Zeroable};
-use native_editor_core::{Blend, Effect, Film, Fit, GradientShape, Kind, Layer, Mask, MaskShape, Text};
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
     path::Path,
@@ -514,8 +514,8 @@ impl Compositor {
                 Some(s) => s.get(i).copied().unwrap_or_else(|| s.last().copied().unwrap_or(layer.at) + (i + 1 - s.len().min(i + 1)) as f64 * text.stagger),
                 None => layer.at + i as f64 * text.stagger,
             };
-            let k = if text.reveal == native_editor_core::Reveal::None { 1.0 } else { ((job.seconds - start) / text.reveal_time).clamp(0.0, 1.0) as f32 };
-            if k <= 0.0 && text.reveal != native_editor_core::Reveal::None {
+            let k = if text.reveal == anycreate_core::Reveal::None { 1.0 } else { ((job.seconds - start) / text.reveal_time).clamp(0.0, 1.0) as f32 };
+            if k <= 0.0 && text.reveal != anycreate_core::Reveal::None {
                 continue;
             }
             let near = (1.0 - k).powi(4); // how far the part still is from its place

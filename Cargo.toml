@@ -6,13 +6,13 @@ resolver = "2"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-repository = "https://github.com/urmzd/native-editor"
+repository = "https://github.com/urmzd/anycreate"
 authors = ["urmzd"]
 publish = false
 
 [workspace.dependencies]
-native-editor-core = { path = "crates/core" }
-native-editor-render = { path = "crates/render" }
+anycreate-core = { path = "crates/core" }
+anycreate-render = { path = "crates/render" }
 
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }

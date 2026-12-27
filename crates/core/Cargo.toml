@@ -1,5 +1,5 @@
 [package]
-name = "native-editor-core"
+name = "anycreate-core"
 description = "Runs a film script and turns it into plain data: layers, tracks, effects and markers"
 version.workspace = true
 edition.workspace = true

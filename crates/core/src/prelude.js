@@ -10,13 +10,13 @@
   for (const k of ['__film', '__library', '__read', '__hear', '__pack', '__inputs', 'eval', 'Function']) delete globalThis[k];
   // Code that is made from text has no file and no line, so the checks below could not see where it comes from.
   for (const f of [function () {}, async function () {}, function* () {}, async function* () {}]) Object.defineProperty(Object.getPrototypeOf(f), 'constructor', { value: undefined });
-  const HERE = 'native-editor:prelude';
+  const HERE = 'anycreate:prelude';
 
   // ---------- Errors that name the line of the film ----------
   function place(stack) {
     for (const row of String(stack ?? '').split('\n')) {
       const m = row.match(/([^()\s]+?):(\d+)(?::\d+)?\)?\s*$/);
-      if (m && !m[1].startsWith('native-editor:') && m[1] !== 'native' && m[1] !== '<input>') return { file: m[1], line: +m[2] };
+      if (m && !m[1].startsWith('anycreate:') && m[1] !== 'native' && m[1] !== '<input>') return { file: m[1], line: +m[2] };
     }
     return { file: null, line: null };
   }

@@ -81,13 +81,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
 
       - name: Build
-        run: cargo build --release --locked -p native-editor --target ${{ matrix.target }}
+        run: cargo build --release --locked -p anycreate --target ${{ matrix.target }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-editor-${{ matrix.target }}
-          path: target/${{ matrix.target }}/release/native-editor
+          name: anycreate-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/anycreate
 
   release:
     environment: release
@@ -122,9 +122,9 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
-          for dir in artifacts/native-editor-*/; do
+          for dir in artifacts/anycreate-*/; do
             target=$(basename "$dir")
-            cp "$dir/native-editor" "release-assets/$target"
+            cp "$dir/anycreate" "release-assets/$target"
             chmod +x "release-assets/$target"
           done
 

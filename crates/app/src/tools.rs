@@ -114,7 +114,7 @@ fn helper(name: &str, source: &str) -> Result<PathBuf> {
     }
     let mut h = DefaultHasher::new();
     source.hash(&mut h);
-    let folder = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join("Library/Caches/native-editor/helpers");
+    let folder = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join("Library/Caches/anycreate/helpers");
     let program = folder.join(format!("{name}-{:016x}", h.finish()));
     if program.exists() {
         return Ok(program);

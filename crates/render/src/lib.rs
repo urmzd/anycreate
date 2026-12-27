@@ -1,4 +1,4 @@
-//! Draws a [`native_editor_core::Film`] on the GPU, for the preview and for export.
+//! Draws a [`anycreate_core::Film`] on the GPU, for the preview and for export.
 
 mod compositor;
 mod effects;

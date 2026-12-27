@@ -1,7 +1,7 @@
 //! Reads pixels back from the GPU, so a wrong colour or place fails here.
 
-use native_editor_core::{Film, LIB, run};
-use native_editor_render::{Compositor, Gpu, Problem, export, sound};
+use anycreate_core::{Film, LIB, run};
+use anycreate_render::{Compositor, Gpu, Problem, export, sound};
 use std::{
     path::Path,
     process::Command,
@@ -377,7 +377,7 @@ fn the_first_film_and_the_examples_draw_without_problems() {
     let top = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let gpu = GPU.lock().unwrap_or_else(|e| e.into_inner());
     for name in ["templates/film.js", "examples/title/film.js"] {
-        let film = native_editor_core::load(&top.join(name), std::rc::Rc::new(sound::Listener)).unwrap_or_else(|e| panic!("{name}: {e}")).film;
+        let film = anycreate_core::load(&top.join(name), std::rc::Rc::new(sound::Listener)).unwrap_or_else(|e| panic!("{name}: {e}")).film;
         let mut c = Compositor::new(gpu.clone());
         let target = export::screen(&c, film.size.map(|v| v / 4 * 2));
         for part in 0..6 {

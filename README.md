@@ -1,5 +1,5 @@
 <p align="center">
-  <h1 align="center">native-editor</h1>
+  <h1 align="center">anycreate</h1>
   <p align="center">
     Edit video, motion graphics, images and sound with code. A native Rust engine draws every change at once.
   </p>
@@ -28,8 +28,8 @@ You need Rust and ffmpeg.
 
 ```sh
 cargo install --path crates/app
-native-editor init     # writes film.js, a first film that needs no footage
-native-editor          # opens film.js
+anycreate init     # writes film.js, a first film that needs no footage
+anycreate          # opens film.js
 ```
 
 Change a line. The picture follows.
@@ -51,23 +51,23 @@ adjustment([punch(hit), vignette(0.4), grain(5)]);          // effects over ever
 ## Start from a template
 
 ```sh
-native-editor init --list
-native-editor init --template basics/reel
-native-editor render film.js --set title="Summer camp"
+anycreate init --list
+anycreate init --template basics/reel
+anycreate render film.js --set title="Summer camp"
 ```
 
 A **pack** holds titles, effects, looks and templates that others import by name. It can live in the film, in a folder that you link, or in any Git repository.
 
 ```sh
-native-editor pack new my-titles
-native-editor pack add owner/repo
+anycreate pack new my-titles
+anycreate pack add owner/repo
 ```
 
 [Packs](docs/packs.md) shows how to use, make and share one.
 
 ## What is ready to use
 
-**Add** in the window lists all of these and puts a working line into your script. `native-editor library grade` shows the options of one.
+**Add** in the window lists all of these and puts a working line into your script. `anycreate library grade` shows the options of one.
 
 | Kind | Names |
 |---|---|
@@ -97,30 +97,30 @@ Every command that prints data takes `--format json`.
 
 | Command | What it does |
 |---|---|
-| `native-editor check` | Runs the script, lists its layers, and finds missing or unsafe files |
-| `native-editor frame --at 1.5,3` | Saves single frames as PNG |
-| `native-editor render` | Exports an MP4 with sound, then measures the file |
-| `native-editor sound --tracks` | Saves the mix as WAV, and one file for each sound |
-| `native-editor listen song.wav` | Finds where the drums start, and measures the loudness |
-| `native-editor render --data rows.json` | Makes one film for each row, from a template |
-| `native-editor pack check` | Draws everything in a pack and says what does not work |
-| `native-editor library --format json` | Every layer, effect and look with its options and defaults |
-| `native-editor doctor` | Checks the GPU, ffmpeg and the Swift compiler |
+| `anycreate check` | Runs the script, lists its layers, and finds missing or unsafe files |
+| `anycreate frame --at 1.5,3` | Saves single frames as PNG |
+| `anycreate render` | Exports an MP4 with sound, then measures the file |
+| `anycreate sound --tracks` | Saves the mix as WAV, and one file for each sound |
+| `anycreate listen song.wav` | Finds where the drums start, and measures the loudness |
+| `anycreate render --data rows.json` | Makes one film for each row, from a template |
+| `anycreate pack check` | Draws everything in a pack and says what does not work |
+| `anycreate library --format json` | Every layer, effect and look with its options and defaults |
+| `anycreate doctor` | Checks the GPU, ffmpeg and the Swift compiler |
 
 ## Use it with an AI tool
 
 ```sh
-native-editor bootstrap
+anycreate bootstrap
 ```
 
-This installs two skills through [anycontext](https://github.com/urmzd/anycontext): `native-editor` to make films, and `native-editor-packs` to build and share packs. It also registers the MCP server.
+This installs two skills through [anycontext](https://github.com/urmzd/anycontext): `anycreate` to make films, and `anycreate-packs` to build and share packs. It also registers the MCP server.
 
 ## MCP Server
 
 An agent can read the library, check a film, and look at its frames before it says that it is done. The server writes no files.
 
 ```json
-{ "mcpServers": { "native-editor": { "command": "native-editor", "args": ["mcp", "serve"] } } }
+{ "mcpServers": { "anycreate": { "command": "anycreate", "args": ["mcp", "serve"] } } }
 ```
 
-`native-editor mcp serve --root films` opens only films in that folder. `native-editor mcp tools` prints the tools: `library`, `check_film` and `look`.
+`anycreate mcp serve --root films` opens only films in that folder. `anycreate mcp tools` prints the tools: `library`, `check_film` and `look`.

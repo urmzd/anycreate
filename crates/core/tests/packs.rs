@@ -1,6 +1,6 @@
 //! What a pack can do, and what it must not do.
 
-use native_editor_core::{Film, Kind, Shelf, packs::Pack, run};
+use anycreate_core::{Film, Kind, Shelf, packs::Pack, run};
 use std::path::{Path, PathBuf};
 
 struct Desk(tempfile::TempDir);
@@ -165,7 +165,7 @@ fn a_manifest_says_what_is_wrong_with_it() {
 #[test]
 fn the_built_in_pack_is_whole_and_every_file_is_part_of_the_program() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/basics");
-    let (disk, built_in) = (Pack::open(&folder).unwrap(), native_editor_core::packs::find(Path::new("/nowhere"), "basics").unwrap());
+    let (disk, built_in) = (Pack::open(&folder).unwrap(), anycreate_core::packs::find(Path::new("/nowhere"), "basics").unwrap());
     assert!(built_in.is_built_in() && built_in.problems().is_empty());
     let files = |p: &Pack| {
         p.manifest
@@ -202,13 +202,9 @@ fn a_template_says_what_it_needs() {
     let source = "const o = inputs({ title: { type: 'text', default: 'A', about: 'The title' }, size: { type: 'number', default: 5, max: 9 }, on: { type: 'flag', default: true }, at: { type: 'vec2', default: [1, 2] } });\nfilm({ duration: o.size }); text(o.title, { position: o.at, on: o.on });";
     let with = |pairs: &[(&str, &str)]| {
         let inputs = pairs.iter().map(|(k, v)| (k.to_string(), (*v).into())).collect();
-        native_editor_core::run_with(
-            source,
-            &d.0.path().join("film.js"),
-            native_editor_core::Setting { ears: std::rc::Rc::new(native_editor_core::Deaf), inputs },
-        )
-        .map(|l| l.film)
-        .map_err(|e| e.to_string())
+        anycreate_core::run_with(source, &d.0.path().join("film.js"), anycreate_core::Setting { ears: std::rc::Rc::new(anycreate_core::Deaf), inputs })
+            .map(|l| l.film)
+            .map_err(|e| e.to_string())
     };
     let f = with(&[]).unwrap();
     assert_eq!((f.duration, f.inputs.len(), f.inputs[0].about.as_str()), (5.0, 4, "The title"));

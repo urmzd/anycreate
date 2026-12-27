@@ -264,7 +264,7 @@ impl Pack {
 /// The file beside a film that says where its packs come from.
 pub const LIST: &str = "packs.json";
 /// More folders that hold packs, for example a shared drive. Separated like PATH.
-pub const FOLDERS: &str = "NATIVE_EDITOR_PACKS";
+pub const FOLDERS: &str = "ANYCREATE_PACKS";
 
 /// Where a pack of a film comes from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -293,7 +293,7 @@ pub fn origins(root: &Path) -> Result<BTreeMap<String, Origin>, String> {
 /// The folder with the packs that every film of this person can use.
 pub fn shelf_folder() -> Option<PathBuf> {
     let set = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    Some(set("XDG_DATA_HOME").or_else(|| set("HOME").map(|h| h.join(".local/share")))?.join("native-editor/packs"))
+    Some(set("XDG_DATA_HOME").or_else(|| set("HOME").map(|h| h.join(".local/share")))?.join("anycreate/packs"))
 }
 
 /// The places where a pack can live, in the order in which the editor looks.
@@ -303,7 +303,7 @@ fn places(root: &Path, name: &str) -> Result<Vec<(&'static str, PathBuf)>, Strin
         let folder = root.join(&path);
         if !folder.is_dir() {
             return Err(format!(
-                "The pack '{name}' is linked to {}, but there is no folder. Link it again with: native-editor pack link <folder>",
+                "The pack '{name}' is linked to {}, but there is no folder. Link it again with: anycreate pack link <folder>",
                 folder.display()
             ));
         }
@@ -334,7 +334,7 @@ pub fn find(root: &Path, name: &str) -> Result<Pack, String> {
     if name == BASICS.manifest.name {
         return Ok(BASICS.clone());
     }
-    Err(format!("There is no pack '{name}' here. Add it with: native-editor pack add <where it is>. To import a file of the film, start its name with ./"))
+    Err(format!("There is no pack '{name}' here. Add it with: anycreate pack add <where it is>. To import a file of the film, start its name with ./"))
 }
 
 /// Every function that a film can use: the library, and the packs that the film can import.
