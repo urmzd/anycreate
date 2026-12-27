@@ -73,6 +73,8 @@ pub struct App {
     save_error: Option<String>,
     /// Pictures that came back from the engine, to measure playback.
     shown: u64,
+    /// The picture is the last one that the window asked for.
+    current: bool,
 }
 
 impl App {
@@ -118,6 +120,7 @@ impl App {
             leaving: false,
             save_error: None,
             shown: 0,
+            current: false,
         })
     }
 
@@ -145,7 +148,7 @@ impl App {
     }
     /// The picture on screen belongs to the script and the moment.
     pub fn settled(&self) -> bool {
-        self.edited.is_none() && self.picture.is_some() && !self.playing
+        self.edited.is_none() && self.current && !self.playing
     }
 
     fn dirty(&self) -> bool {
@@ -269,7 +272,8 @@ impl App {
                     self.player.set_sound(None);
                     self.sound_error = Some(e);
                 }
-                Event::Frame { id, size, problems, .. } => {
+                Event::Frame { id, size, order, problems } => {
+                    self.current = order == self.engine.orders;
                     self.picture = Some((id, size));
                     self.problems = problems;
                     self.shown += 1;
@@ -609,6 +613,7 @@ impl App {
         if self.asked != Some(ask) {
             self.asked = Some(ask);
             self.engine.show(&film, ask.0, size);
+            self.current = false;
         }
         if let Some((id, _)) = self.picture {
             ui.painter().image(id, place, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), egui::Color32::WHITE);

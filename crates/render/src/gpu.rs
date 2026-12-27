@@ -3,6 +3,12 @@
 use anyhow::{Context, Result};
 use wgpu::util::DeviceExt;
 
+/// Debug builds of wgpu name each GPU object. On Linux, the Vulkan loader crashes when one thread sets a name while
+/// another thread opens or closes an instance, and an export opens its own. So nothing here sets names.
+pub fn flags() -> wgpu::InstanceFlags {
+    wgpu::InstanceFlags::from_build_config().with_env() - wgpu::InstanceFlags::DEBUG
+}
+
 /// A shared GPU device. Cloning it is cheap.
 #[derive(Clone)]
 pub struct Gpu {
@@ -13,7 +19,7 @@ pub struct Gpu {
 impl Gpu {
     /// A device without a window, for export and tests.
     pub fn headless() -> Result<Self> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { flags: flags(), ..wgpu::InstanceDescriptor::new_without_display_handle() });
         let adapter = pollster::block_on(
             instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() }),
         )
