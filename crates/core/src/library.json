@@ -107,6 +107,7 @@
         "spacing": { "type": "number", "default": -0.012, "fixed": true, "about": "Space between letters, as a part of the size" },
         "upper": { "type": "flag", "default": false, "about": "Capital letters" },
         "reveal": { "type": "choice", "default": "none", "choices": ["none", "letters", "words", "lines"], "about": "What arrives one at a time" },
+        "arrive": { "type": "choice", "default": "rise", "choices": ["rise", "fade"], "about": "How each part comes in: it rises into its place, or it fades in where it stays and never moves" },
         "stagger": { "type": "number", "default": 0.12, "min": 0, "fixed": true, "about": "Seconds between two arrivals" },
         "revealTime": { "type": "number", "default": 0.36, "min": 0.01, "fixed": true, "about": "Seconds that one arrival takes" },
         "starts": { "type": "times", "default": null, "about": "The film second of each arrival, to follow a voice" }

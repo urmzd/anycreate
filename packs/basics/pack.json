@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "basics",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "about": "Titles, captions and endings for any film, tall or wide",
   "author": "urmzd",
   "license": "Apache-2.0",
@@ -48,7 +48,7 @@
       }
     },
     "spokenLine": {
-      "about": "Words that arrive when they are said: a thin line, then a heavy one",
+      "about": "Words that fade in when they are said, and never move: a thin line, then a heavy one",
       "file": "parts/spoken-line.js",
       "main": "words",
       "snippet": "spokenLine([['chance', 0.7]], { at: 0, to: 2, before: [['not', 0.2], ['a', 0.45]] });",
@@ -57,8 +57,8 @@
         "before": { "type": "list", "default": [], "about": "[word, film second], for each word of the thin line above" },
         "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the heavy words" },
         "beforeColor": { "type": "color", "default": "#f5f2eb", "about": "The colour of the thin line" },
-        "size": { "type": "number", "default": 300, "min": 8, "fixed": true, "about": "The largest letter size, for a frame that is 1080 pixels on its short side. A long line gets smaller, so it fits" },
-        "height": { "type": "number", "default": 0.8, "min": 0, "max": 1, "fixed": true, "about": "How far down the words stand. 1 is the bottom. An app covers the bottom sixth of a phone" }
+        "size": { "type": "choice", "default": "auto", "choices": ["auto", "large", "medium"], "about": "The size of the heavy words. A film has only these two, and one for the thin line. auto takes large when the words fit" },
+        "height": { "type": "number", "default": 0.8, "min": 0, "max": 1, "fixed": true, "about": "Where the heavy words stand. 1 is the bottom. Keep it the same in the whole film. An app covers the bottom sixth of a phone" }
       }
     },
     "bigWords": {

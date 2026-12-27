@@ -61,7 +61,7 @@ Repeat 5 to 8 for each round of notes. Number every version. Never overwrite one
 | Match the mood of the face to the moment | A strong kick with a grin reads as play. Serious training needs a serious face |
 | Give the film one look, and keep colour for the payoff | Different sources then feel like one world |
 | Cut people out only when it carries the story | Cut-outs as decoration look random |
-| Words never shake or ride a zoom, and appear when they are said | Fade the words out first, then move the picture |
+| Words fade in where they stay, and nothing behind them moves | A pop, a rise or a zoom under the words reads as a wiggle |
 | Keep facts true, in the order they happened | Never show a loss as a win, or a walk to the ring after the fight. The person sees it at once |
 | A rejected idea never comes back | Keep a log of every note and decision |
 
@@ -128,6 +128,7 @@ uv run "$em/sheet.py" film.mp4 --every 0.5 -o look.jpg                # then ope
 Measure `hits.json` on the drums of the finished mix, so both use one clock.
 
 - [ ] Every contact is on the right frame. Look at two frames before and after.
+- [ ] Each word stays still from its first frame to its last.
 - [ ] No head, word or hand is cut by the edge or by the buttons of the app.
 - [ ] Every shot has a reason you can say in one line.
 - [ ] The person in each clip is who you think. Ask about any clip without a face.

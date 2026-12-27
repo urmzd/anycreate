@@ -6,7 +6,7 @@ use crate::{
     letters::Letters,
     media::Media,
 };
-use anycreate_core::{Blend, Effect, Film, Fit, GradientShape, Kind, Layer, Mask, MaskShape, Text};
+use anycreate_core::{Arrive, Blend, Effect, Film, Fit, GradientShape, Kind, Layer, Mask, MaskShape, Reveal, Text};
 use bytemuck::{Pod, Zeroable};
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
@@ -514,12 +514,31 @@ impl Compositor {
                 Some(s) => s.get(i).copied().unwrap_or_else(|| s.last().copied().unwrap_or(layer.at) + (i + 1 - s.len().min(i + 1)) as f64 * text.stagger),
                 None => layer.at + i as f64 * text.stagger,
             };
-            let k = if text.reveal == anycreate_core::Reveal::None { 1.0 } else { ((job.seconds - start) / text.reveal_time).clamp(0.0, 1.0) as f32 };
-            if k <= 0.0 && text.reveal != anycreate_core::Reveal::None {
+            let fade = text.arrive == Arrive::Fade;
+            let k = if text.reveal == Reveal::None {
+                1.0
+            } else if fade {
+                // The part already shows on its first frame, so it comes together with a cut or a sound on that frame.
+                let frames = n - job.film.frame_at(start) + 1;
+                (frames as f64 / (text.reveal_time * job.film.fps).max(1.0)).clamp(0.0, 1.0) as f32
+            } else {
+                ((job.seconds - start) / text.reveal_time).clamp(0.0, 1.0) as f32
+            };
+            if k <= 0.0 && text.reveal != Reveal::None {
                 continue;
             }
-            let near = (1.0 - k).powi(4); // how far the part still is from its place
+            let near = if fade { 0.0 } else { (1.0 - k).powi(4) }; // how far the part still is from its place
             let mut b = BoxData { kind: 5, stops: u32::from(part.colored), ..base(block.size) };
+            if fade {
+                b.opacity *= k;
+                if b.turn[1] == 0.0 && !layer.position.moves(2) && !layer.scale.moves(2) {
+                    // Whole pixels keep the edges of still letters sharp.
+                    for i in 0..2 {
+                        let corner = b.position[i] - b.anchor[i] * b.scale[i];
+                        b.position[i] += (corner / b.pixel).round() * b.pixel - corner;
+                    }
+                }
+            }
             let (grow, rise) = (1.0 + 0.03 * near, near * text.letter_size * 0.12);
             let [x, y, w, h] = part.rect;
             b.rect = [x - w * (grow - 1.0) / 2.0, y - h * (grow - 1.0) / 2.0 + rise, w * grow, h * grow];
