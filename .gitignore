@@ -6,4 +6,3 @@
 *.mp4
 *.mov
 *.wav
-!/crates/**/tests/**

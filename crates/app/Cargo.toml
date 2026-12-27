@@ -1,0 +1,32 @@
+[package]
+name = "native-editor"
+description = "A code-first film editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+name = "native_editor"
+
+[[bin]]
+name = "native-editor"
+path = "src/main.rs"
+
+[dependencies]
+native-editor-core.workspace = true
+native-editor-render.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+cpal.workspace = true
+eframe.workspace = true
+image.workspace = true
+notify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
+tempfile.workspace = true
