@@ -235,6 +235,7 @@ pub struct Text {
     pub spacing: f32,
     pub upper: bool,
     pub reveal: Reveal,
+    pub arrive: Arrive,
     pub stagger: f64,
     pub reveal_time: f64,
     #[serde(default)]
@@ -255,6 +256,7 @@ choices! {
     MaskShape { Ellipse, Rect }
     Align { Left, Center, Right }
     Reveal { None, Letters, Words, Lines }
+    Arrive { Rise, Fade }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -555,7 +555,7 @@
         }
         break;
       case 'text':
-        for (const k of ['text', 'size', 'font', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'upper', 'stagger', 'revealTime']) o[k === 'size' ? 'letterSize' : k] = V(k);
+        for (const k of ['text', 'size', 'font', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'upper', 'arrive', 'stagger', 'revealTime']) o[k === 'size' ? 'letterSize' : k] = V(k);
         o.width = V('width') ?? W * 0.88; o.color = T('color'); o.starts = V('starts');
         o.reveal = o.starts && g.reveal == null ? 'words' : V('reveal'); break;
       case 'rect': case 'ellipse': o.size = T('size'); o.color = T('color'); o.stroke = T('stroke'); if (kind === 'rect') o.radius = T('radius'); break;

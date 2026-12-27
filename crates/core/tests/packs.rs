@@ -1,6 +1,6 @@
 //! What a pack can do, and what it must not do.
 
-use anycreate_core::{Film, Kind, Shelf, packs::Pack, run};
+use anycreate_core::{Arrive, Film, Kind, Shelf, packs::Pack, run};
 use std::path::{Path, PathBuf};
 
 struct Desk(tempfile::TempDir);
@@ -194,6 +194,31 @@ fn a_pack_beside_the_film_wins_over_the_built_in_one_and_a_broken_one_is_named()
     assert_eq!(shelf.find("card").unwrap().pack, Some("mine"));
     assert_eq!(shelf.find("solid").unwrap().pack, None);
     assert_eq!(shelf.snippet("flat").as_deref(), Some("adjustment(flat());"));
+}
+
+#[test]
+fn spoken_lines_share_three_sizes_and_break_only_between_words() {
+    let film = |words: &str| {
+        run(
+            &format!(
+                "import {{ spokenLine }} from 'basics';\nfilm({{ size: [1080, 1920], duration: 4 }});\nspokenLine({words}, {{ before: [['she', 0.1]] }});"
+            ),
+            Path::new("film.js"),
+        )
+    };
+    let mut sizes = vec![];
+    for (words, lines) in [("[['lap', 1]]", "lap"), ("[['nobody', 1], ['stops', 2], ['her', 3]]", "nobody\nstops her"), ("[['unbreakable', 1]]", "unbreakable")]
+    {
+        let made = film(words).unwrap().film;
+        let texts: Vec<_> = made.walk().into_iter().filter_map(|(_, l)| if let Kind::Text(t) = &l.kind { Some(t) } else { None }).collect();
+        assert_eq!(texts.last().unwrap().text, lines);
+        assert!(texts.iter().all(|t| t.arrive == Arrive::Fade));
+        sizes.extend(texts.iter().map(|t| t.letter_size as u32));
+    }
+    sizes.sort();
+    sizes.dedup();
+    assert_eq!(sizes, [60, 120, 210]);
+    assert!(film("[['incomprehensibilities', 1]]").unwrap_err().message.contains("too long for one line"));
 }
 
 #[test]

@@ -220,6 +220,26 @@ fn text_draws_in_place_and_words_arrive_one_at_a_time() {
 }
 
 #[test]
+fn words_that_fade_in_never_move() {
+    let words = "film({ size: [400, 200], fps: 30, duration: 1, background: '#000' });
+        text('AVA TO', { size: 91, color: '#fff', starts: [0.2, 0.5], arrive: 'fade', revealTime: 0.1, position: [201.3, 97.7] });";
+    let shots: Vec<Shot> = (0..30).map(|n| shoot(words, n)).collect();
+    let light =
+        |s: &Shot, from: usize, to: usize| -> Vec<f32> { (0..200).flat_map(|y| (from..to).map(move |x| (x, y))).map(|(x, y)| s.at(x, y)[0] as f32).collect() };
+    let edge = (1..400).find(|x| (0..200).all(|y| shots[29].at(*x, y)[0] == 0) && (0..*x).any(|c| (0..200).any(|y| shots[29].at(c, y)[0] > 0))).unwrap();
+    for (from, to, first) in [(0, edge, 6), (edge, 400, 15)] {
+        let still = light(&shots[29], from, to);
+        assert!(still.iter().sum::<f32>() > 1000.0);
+        assert!(light(&shots[first - 1], from, to).iter().all(|v| *v == 0.0), "nothing shows before the word is said");
+        // Each frame is the finished word with less light. A word that moved or grew would differ at its edges.
+        for (n, part) in [(first, 1.0 / 3.0), (first + 1, 2.0 / 3.0), (first + 2, 1.0), (first + 9, 1.0)] {
+            let far = light(&shots[n], from, to).iter().zip(&still).map(|(a, b)| (a - b * part).abs()).fold(0.0, f32::max);
+            assert!(far <= 2.0, "frame {n} is off by {far}");
+        }
+    }
+}
+
+#[test]
 fn a_missing_font_and_a_missing_file_are_problems_and_the_rest_still_draws() {
     let s = shoot(&format!("{SMALL}solid('#00ff00');\nvideo('none.mp4');\ntext('A', {{ font: 'No Such Font' }});"), 0);
     s.is(3, 3, [0, 255, 0]);

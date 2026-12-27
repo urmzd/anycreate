@@ -42,17 +42,38 @@ in size. Do not shake the camera.
 ## Lettering
 
 `spokenLine` from `basics` writes a thin line that leads in, then one heavy
-line. Each word has its second. It shows each word one film frame before its
-sound, which looks exact.
+line. Each word has its second, and keeps these rules:
 
-- One thin line, then one heavy word. Same left edge and same height each time.
-- Put a heavy word on its **stressed** syllable, not on its first sound. Push the
-  picture in by 3 percent on it: `punch({ at: 0.72, size: 0.03 })`.
+- **A word fades in over 3 frames exactly where it stays.** After that it never
+  changes its size or place. A small jump on a syllable reads as a wiggle, and
+  so does a rise into place.
+- **Three sizes for the whole film:** one for the thin line, two for heavy words.
+  Do not stretch each line to the full width.
+- **One centre line and one baseline** for every block, on whole pixels.
+
+These rules are yours to keep:
+
+- Nothing behind the words shakes, jumps or zooms while they are on screen. End
+  the words first, then use `punch` or move the picture.
+- The word, the picture and the sound effect arrive on the same frame. A word
+  that shows one frame before its cut is visible.
+- Put the words after the `grain`, so that the grain lies under them.
+- Put a long heavy word on its **stressed** syllable, not on its first sound.
 - A list of short words shows one word at a time, all at one size and in one
   place, each with its own picture. Do not stack them.
-- Never let a zoom carry words. End the words, then move the picture.
+- Over a bright picture, give the words a dark `color`.
 - The bottom sixth of a phone screen belongs to the app. Keep words above it.
 - Letter the lines that carry the turn, not every line.
+
+For your own lettering, use `text` with `starts` and `arrive: 'fade'`. Small
+capitals need 5 to 12 percent of space between letters: `spacing: 0.08`. Large
+ones need none: `spacing: 0`.
+
+To check a word, view it in 8 frames in a row, zoomed in. Only its light may change:
+
+```bash
+uv run "$em/sheet.py" film.mp4@0.7 --n 8 --zoom 0.1,0.64,0.9,0.85 -o word.jpg
+```
 
 ## Transitions
 
