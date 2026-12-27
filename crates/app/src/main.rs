@@ -1,5 +1,5 @@
 use anycreate::{App, bootstrap, mcp, packs, self_update, tools};
-use anycreate_core::{Film, LIB, Loaded, Setting, Shelf};
+use anycreate_core::{Film, LIB, Layer, Loaded, Setting, Shelf};
 use anycreate_render::{Compositor, Gpu, export, media, sound};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -630,7 +630,7 @@ fn check(file: &Path, inputs: Inputs, as_json: bool) -> Result<ExitCode> {
         look(a.line, &a.source, None, false);
     }
     let sounds: Vec<_> = film.audio.iter().map(|a| json!({ "name": a.name, "file": a.source, "at": a.at, "to": a.to, "line": a.line, "on": a.on, "under": a.duck.as_ref().map(|d| &d.under), "effects": a.effects.iter().map(|e| &e.kind).collect::<Vec<_>>() })).collect();
-    let layers: Vec<_> = film.walk().iter().map(|(depth, l)| json!({ "name": l.name, "kind": l.kind.name(), "at": l.at, "to": l.to, "line": l.line, "depth": depth, "on": l.on, "effects": l.effects.iter().map(|e| &e.kind).collect::<Vec<_>>() })).collect();
+    let layers: Vec<_> = film.walk().iter().map(|(depth, l)| json!({ "name": l.name, "kind": l.kind.name(), "at": l.at, "to": l.to, "line": l.line, "depth": depth, "on": l.on, "clip": clip(&film, l), "effects": l.effects.iter().map(|e| &e.kind).collect::<Vec<_>>() })).collect();
     if as_json {
         let out = json!({ "ok": problems.is_empty(), "size": film.size, "fps": film.fps, "duration": film.duration, "frames": film.frames(), "layers": layers, "markers": film.markers, "inputs": film.inputs, "sounds": sounds, "files": files, "problems": problems });
         println!("{}", serde_json::to_string_pretty(&out)?);
@@ -655,6 +655,15 @@ fn check(file: &Path, inputs: Inputs, as_json: bool) -> Result<ExitCode> {
         problems.iter().for_each(|p| eprintln!("{p}"));
     }
     Ok(if problems.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+/// The file of a video layer, and the first and last second of the file that the film shows.
+fn clip(film: &Film, layer: &Layer) -> Option<serde_json::Value> {
+    use anycreate_core::Kind;
+    let Kind::Video { source, time, .. } = &layer.kind else { return None };
+    let shown = (film.frame_at(layer.at)..film.frame_at(layer.to).min(film.frames())).map(|f| time.number(f));
+    let (from, to) = shown.fold((f32::MAX, f32::MIN), |(low, high), s| (low.min(s), high.max(s)));
+    (from <= to).then(|| json!({ "file": source, "from": from, "to": to }))
 }
 
 fn library(name: Option<&str>, as_json: bool) -> Result<()> {

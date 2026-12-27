@@ -5,6 +5,12 @@ check:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
+# The tools of the edit-montage skill
+skills:
+    cargo build -p anycreate
+    ANYCREATE="${CARGO_TARGET_DIR:-{{justfile_directory()}}/target}/debug/anycreate" uv run --no-project --with numpy --with scipy --with opencv-python-headless --with pillow python -m unittest discover -s crates/app/skills/edit-montage/evals
+    uvx ruff@0.14.5 check --no-cache --line-length 130 crates/app/skills/edit-montage
+
 # Pictures of every state of the window
 shots:
     ANYCREATE_SHOTS="{{justfile_directory()}}/target/shots" cargo test -p anycreate --test window

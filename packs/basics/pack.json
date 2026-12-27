@@ -47,6 +47,20 @@
         "height": { "type": "number", "default": 0.82, "min": 0, "max": 1, "fixed": true, "about": "How far down the words sit. 1 is the bottom" }
       }
     },
+    "spokenLine": {
+      "about": "Words that arrive when they are said: a thin line, then a heavy one",
+      "file": "parts/spoken-line.js",
+      "main": "words",
+      "snippet": "spokenLine([['chance', 0.7]], { at: 0, to: 2, before: [['not', 0.2], ['a', 0.45]] });",
+      "options": {
+        "words": { "type": "list", "default": [["now", 0.5]], "about": "[word, film second], for each heavy word" },
+        "before": { "type": "list", "default": [], "about": "[word, film second], for each word of the thin line above" },
+        "color": { "type": "color", "default": "#f5f2eb", "about": "The colour of the heavy words" },
+        "beforeColor": { "type": "color", "default": "#f5f2eb", "about": "The colour of the thin line" },
+        "size": { "type": "number", "default": 300, "min": 8, "fixed": true, "about": "The largest letter size, for a frame that is 1080 pixels on its short side. A long line gets smaller, so it fits" },
+        "height": { "type": "number", "default": 0.8, "min": 0, "max": 1, "fixed": true, "about": "How far down the words stand. 1 is the bottom. An app covers the bottom sixth of a phone" }
+      }
+    },
     "bigWords": {
       "about": "One word at a time, as large as the frame",
       "file": "parts/big-words.js",

@@ -344,7 +344,7 @@
       const layer = add('group', { name: words(name), ...shared, at, to }, spot, []);
       layer.part = `${pack}/${name}`;
       const [w, h] = one('vec2', settings?.size ?? LIB.film.options.size.default, 'film size', spot);
-      const film = { size: [w, h], width: w, height: h, middle: [w / 2, h / 2], unit: Math.min(w, h) / 1080, wide: w > h };
+      const film = { size: [w, h], width: w, height: h, middle: [w / 2, h / 2], unit: Math.min(w, h) / 1080, wide: w > h, fps: settings?.fps ?? LIB.film.options.fps.default };
       const asset = (file) => { if (!base) fail(`The pack ${pack} has no files.`, spot); return own(String(file), { file: `pack:${pack}/${e.file}` }); };
       within(layer, { at, to }, pack, () => draw({ ...options, at, to, length: to - at, film, asset }));
     };

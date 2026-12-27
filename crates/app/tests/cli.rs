@@ -154,8 +154,8 @@ fn agents_get_the_skills_and_the_server() {
     let o = h.command("film").args(["bootstrap", "--format", "json"]).env("PATH", "/usr/bin:/bin").output().unwrap();
     let report: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert!(o.status.success() && report["anycontext"] == false);
-    for s in ["anycreate", "anycreate-packs"] {
-        assert!(h.path(&format!(".local/share/anycreate/skills/{s}/SKILL.md")).exists());
+    for s in ["anycreate/SKILL.md", "anycreate-packs/SKILL.md", "edit-montage/SKILL.md", "edit-montage/references/story.md", "edit-montage/scripts/pick.py"] {
+        assert!(h.path(&format!(".local/share/anycreate/skills/{s}")).exists(), "{s}");
     }
     assert_eq!(h.json("film", &["mcp", "tools"])["tools"].as_array().unwrap().len(), 3);
 

@@ -9,9 +9,21 @@ use serde_json::{Value, json};
 use std::{path::PathBuf, process::Command};
 
 const NAME: &str = "anycreate";
-/// The skill that is named after the program comes first.
-pub const SKILLS: &[(&str, &str)] =
-    &[("anycreate", include_str!("../skills/anycreate/SKILL.md")), ("anycreate-packs", include_str!("../skills/anycreate-packs/SKILL.md"))];
+macro_rules! skill {
+    ($name:literal: $($file:literal),+ $(,)?) => { ($name, &[$(($file, include_str!(concat!("../skills/", $name, "/", $file)))),+]) };
+}
+
+/// Each skill with its files. `SKILL.md` comes first, and so does the skill that is named after the program.
+pub const SKILLS: &[(&str, &[(&str, &str)])] = &[
+    skill!("anycreate": "SKILL.md"),
+    skill!("anycreate-packs": "SKILL.md"),
+    skill!("edit-montage":
+        "SKILL.md",
+        "references/story.md", "references/sound.md", "references/picture.md",
+        "scripts/montage.py", "scripts/sheet.py", "scripts/pick.py", "scripts/stems.py", "scripts/hear.py", "scripts/transcribe.py", "scripts/align.py",
+        "scripts/check.py", "scripts/masks.py", "scripts/vision.swift",
+    ),
+];
 
 #[derive(Debug, Serialize)]
 pub struct Skill {
@@ -52,10 +64,11 @@ fn source(skill: &str) -> Result<PathBuf> {
     Ok(data.join(NAME).join("skills").join(skill))
 }
 
-/// Whether the installed copy of a skill is the one in this program.
+/// Whether every file of the installed copy is the one in this program.
 pub fn is_current(skill: &str) -> bool {
-    let text = SKILLS.iter().find(|(n, _)| *n == skill).map(|(_, t)| *t);
-    home().ok().and_then(|h| std::fs::read_to_string(h.join(".agents/skills").join(skill).join("SKILL.md")).ok()).is_some_and(|t| Some(t.as_str()) == text)
+    let Some((_, files)) = SKILLS.iter().find(|(n, _)| *n == skill) else { return false };
+    let Ok(folder) = home().map(|h| h.join(".agents/skills").join(skill)) else { return false };
+    files.iter().all(|(file, text)| std::fs::read_to_string(folder.join(file)).is_ok_and(|t| t == *text))
 }
 
 pub fn mcp_server() -> Value {
@@ -88,11 +101,13 @@ pub fn bootstrap(force: bool, dry_run: bool) -> Result<Report> {
         };
         steps.push(Step { command: format!("anycontext {shown}"), ok, detail });
     };
-    for (name, text) in SKILLS {
+    for (name, files) in SKILLS {
         let folder = source(name)?;
-        if !dry_run {
-            std::fs::create_dir_all(&folder).with_context(|| format!("Cannot make {}", folder.display()))?;
-            std::fs::write(folder.join("SKILL.md"), text)?;
+        for (file, text) in files.iter().filter(|_| !dry_run) {
+            let target = folder.join(file);
+            let parent = target.parent().unwrap_or(&folder);
+            std::fs::create_dir_all(parent).with_context(|| format!("Cannot make {}", parent.display()))?;
+            std::fs::write(target, text)?;
         }
         if anycontext {
             if force {
@@ -118,9 +133,27 @@ mod tests {
 
     #[test]
     fn every_skill_has_its_name_and_says_when_to_use_it() {
-        for (name, text) in SKILLS {
+        for (name, files) in SKILLS {
+            let (first, text) = files[0];
+            assert_eq!(first, "SKILL.md");
             assert!(text.starts_with(&format!("---\nname: {name}\ndescription: ")), "{name}");
             assert!(text.contains("Use when") && text.contains("Do NOT use"), "{name}");
+        }
+    }
+
+    #[test]
+    fn every_file_of_a_skill_is_part_of_the_program() {
+        for (name, files) in SKILLS {
+            let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("skills").join(name);
+            let mut found = 0;
+            for place in [folder.clone(), folder.join("references"), folder.join("scripts")] {
+                for file in std::fs::read_dir(&place).into_iter().flatten().flatten().filter(|f| f.path().is_file()) {
+                    let path = file.path().strip_prefix(&folder).unwrap().to_string_lossy().into_owned();
+                    assert!(files.iter().any(|(f, _)| *f == path), "{name}/{path} is not in SKILLS");
+                    found += 1;
+                }
+            }
+            assert_eq!(found, files.len(), "{name}");
         }
     }
 }
