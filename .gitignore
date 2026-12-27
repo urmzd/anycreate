@@ -1,0 +1,9 @@
+/target
+/.worktrees
+.DS_Store
+# Films keep their footage and exports outside the repository.
+/examples/**/exports
+*.mp4
+*.mov
+*.wav
+!/crates/**/tests/**
