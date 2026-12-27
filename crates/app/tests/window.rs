@@ -2,14 +2,31 @@
 //! Set ANYCREATE_SHOTS to a folder to keep pictures of the states.
 
 use anycreate::App;
-use eframe::egui::{Key, Modifiers, Role, vec2};
+use eframe::{
+    egui::{Key, Modifiers, Role, vec2},
+    egui_wgpu::{RendererOptions, WgpuSetup, WgpuSetupExisting},
+    wgpu,
+};
 use egui_kittest::{Harness, kittest::Queryable};
 use std::{
     path::{Path, PathBuf},
+    sync::LazyLock,
     time::{Duration, Instant},
 };
 
 const TEMPLATE: &str = include_str!("../../../templates/film.js");
+
+/// One GPU for every test. On Linux, the Vulkan loader can crash when tests open and close their own side by side.
+static GPU: LazyLock<WgpuSetupExisting> = LazyLock::new(|| {
+    let mut setup = egui_kittest::wgpu::default_wgpu_setup();
+    if let WgpuSetup::CreateNew(new) = &mut setup {
+        new.instance_descriptor.flags = anycreate_render::gpu_flags();
+    }
+    let state = egui_kittest::wgpu::create_render_state(setup, RendererOptions::default());
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor { flags: anycreate_render::gpu_flags(), ..wgpu::InstanceDescriptor::new_without_display_handle() });
+    WgpuSetupExisting { instance, adapter: state.adapter, device: state.device, queue: state.queue }
+});
 
 struct Desk {
     harness: Harness<'static, App>,
@@ -21,13 +38,13 @@ impl Desk {
         Self::sized(source, 1440.0, 900.0, 0.0)
     }
     fn sized(source: &str, w: f32, h: f32, at: f64) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::beside(tempfile::tempdir().unwrap(), source, w, h, at)
+    }
+    /// Opens a film in a folder that already holds its files.
+    fn beside(folder: tempfile::TempDir, source: &str, w: f32, h: f32, at: f64) -> Self {
         let path = folder.path().join("film.js");
         std::fs::write(&path, source).unwrap();
-        let mut gpu = egui_kittest::wgpu::default_wgpu_setup();
-        if let eframe::egui_wgpu::WgpuSetup::CreateNew(new) = &mut gpu {
-            new.instance_descriptor.flags = anycreate_render::gpu_flags();
-        }
+        let gpu = WgpuSetup::Existing(GPU.clone());
         let harness =
             Harness::builder().with_size(vec2(w, h)).with_pixels_per_point(2.0).wgpu_setup(gpu).build_eframe(move |cc| App::new(cc, &path, at).unwrap());
         Self { harness, folder }
@@ -50,6 +67,7 @@ impl Desk {
     }
     #[track_caller]
     fn settle(&mut self) {
+        self.harness.run_steps(2); // a click counts first, and asks for its own picture
         self.until("the picture is there", |h| h.state().settled());
         for _ in 0..12 {
             std::thread::sleep(Duration::from_millis(8));
@@ -285,11 +303,7 @@ adjustment({ name: 'On the drums', effects: [punch({ at: song.hits({ from: 5 }) 
 fn every_sound_has_a_row_and_a_click_goes_to_its_line() {
     let folder = tempfile::tempdir().unwrap();
     record(folder.path());
-    let path = folder.path().join("film.js");
-    std::fs::write(&path, SOUND_FILM).unwrap();
-    let harness =
-        Harness::builder().with_size(vec2(1440.0, 900.0)).with_pixels_per_point(2.0).wgpu().build_eframe(move |cc| App::new(cc, &path, 5.02).unwrap());
-    let mut d = Desk { harness, folder };
+    let mut d = Desk::beside(folder, SOUND_FILM, 1440.0, 900.0, 5.02);
     d.until("the sounds are mixed", |h| h.query_by_label("Sound Voice").is_some());
     d.settle();
     d.harness.get_by_label("Sound Music").click();

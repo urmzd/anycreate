@@ -24,6 +24,8 @@ pub enum Event {
     Frame {
         id: egui::TextureId,
         size: [u32; 2],
+        /// Which order this picture answers.
+        order: u64,
         problems: Vec<Problem>,
     },
     Exporting(f32),
@@ -31,7 +33,7 @@ pub enum Event {
 }
 
 enum Draw {
-    Frame { film: Arc<Film>, frame: i64, size: [u32; 2] },
+    Frame { film: Arc<Film>, frame: i64, size: [u32; 2], order: u64 },
     Forget,
 }
 
@@ -42,6 +44,8 @@ pub struct Engine {
     pub events: Receiver<Event>,
     ctx: egui::Context,
     root: PathBuf,
+    /// How many pictures the window has asked for.
+    pub orders: u64,
 }
 
 impl Engine {
@@ -63,15 +67,17 @@ impl Engine {
             let (state, root, send, ctx) = (state.clone(), root.clone(), send.clone(), ctx.clone());
             std::thread::spawn(move || run_draws(&state, &root, &draws, &send, &ctx));
         }
-        Self { script, draw, send, events, ctx: ctx.clone(), root }
+        Self { script, draw, send, events, ctx: ctx.clone(), root, orders: 0 }
     }
 
     pub fn run(&self, text: &str) {
         let _ = self.script.send(text.to_string());
     }
 
-    pub fn show(&self, film: &Arc<Film>, frame: i64, size: [u32; 2]) {
-        let _ = self.draw.send(Draw::Frame { film: film.clone(), frame, size });
+    /// Asks for a picture. A newer order takes the place of one that still waits.
+    pub fn show(&mut self, film: &Arc<Film>, frame: i64, size: [u32; 2]) {
+        self.orders += 1;
+        let _ = self.draw.send(Draw::Frame { film: film.clone(), frame, size, order: self.orders });
     }
 
     /// A clip or a picture changed on disk.
@@ -165,7 +171,7 @@ fn run_draws(state: &RenderState, root: &Path, draws: &Receiver<Draw>, send: &Se
                 d => next = Some(d),
             }
         }
-        let Some(Draw::Frame { film, frame, size }) = next else { continue };
+        let Some(Draw::Frame { film, frame, size, order }) = next else { continue };
         if pictures.first().is_none_or(|(p, _)| p.size != size) {
             let mut screen = state.renderer.write();
             for i in 0..3 {
@@ -182,7 +188,7 @@ fn run_draws(state: &RenderState, root: &Path, draws: &Receiver<Draw>, send: &Se
         turn = (turn + 1) % pictures.len();
         let (picture, id) = &pictures[turn];
         let problems = renderer.draw_to(&film, frame, picture);
-        if send.send(Event::Frame { id: *id, size, problems }).is_err() {
+        if send.send(Event::Frame { id: *id, size, order, problems }).is_err() {
             return;
         }
         ctx.request_repaint();
