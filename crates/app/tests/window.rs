@@ -24,7 +24,12 @@ impl Desk {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("film.js");
         std::fs::write(&path, source).unwrap();
-        let harness = Harness::builder().with_size(vec2(w, h)).with_pixels_per_point(2.0).wgpu().build_eframe(move |cc| App::new(cc, &path, at).unwrap());
+        let mut gpu = egui_kittest::wgpu::default_wgpu_setup();
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(new) = &mut gpu {
+            new.instance_descriptor.flags = anycreate_render::gpu_flags();
+        }
+        let harness =
+            Harness::builder().with_size(vec2(w, h)).with_pixels_per_point(2.0).wgpu_setup(gpu).build_eframe(move |cc| App::new(cc, &path, at).unwrap());
         Self { harness, folder }
     }
     fn path(&self) -> PathBuf {

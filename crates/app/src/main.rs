@@ -445,7 +445,7 @@ fn open(file: &Path, at: f64) -> Result<()> {
     if !file.exists() {
         bail!("There is no film at {}. Write a first one with: anycreate init", file.display());
     }
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
             .with_title(format!("{} - anycreate", file.file_name().unwrap_or_default().to_string_lossy()))
@@ -454,6 +454,9 @@ fn open(file: &Path, at: f64) -> Result<()> {
             .with_icon(egui::IconData::default()),
         ..Default::default()
     };
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(new) = &mut options.wgpu_options.wgpu_setup {
+        new.instance_descriptor.flags = anycreate_render::gpu_flags();
+    }
     let path = file.to_path_buf();
     eframe::run_native("anycreate", options, Box::new(move |cc| Ok(Box::new(App::new(cc, &path, at)?)))).map_err(|e| anyhow::anyhow!("{e}"))
 }

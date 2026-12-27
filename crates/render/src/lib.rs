@@ -9,5 +9,5 @@ pub mod media;
 pub mod sound;
 
 pub use compositor::{Compositor, Problem};
-pub use gpu::{Gpu, Picture};
+pub use gpu::{Gpu, Picture, flags as gpu_flags};
 pub use wgpu;
